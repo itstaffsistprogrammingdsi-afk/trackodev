@@ -138,13 +138,22 @@ class Workspace extends Model
             return true;
         }
 
-        if ($user->managesDivision()) {
-            return $user->divisions()
-                ->where('divisions.id', $this->division_id)
-                ->exists();
+        // Route workspace.* sudah dijaga permission masing-masing. Di sini
+        // cukup pastikan user memegang salah satu otoritas workspace dan
+        // workspace berada di divisi yang boleh ia kelola.
+        $hasWorkspaceAuthority = $user->can('workspace.update')
+            || $user->can('workspace.delete')
+            || $user->can('workspace.member.view')
+            || $user->can('workspace.member.add')
+            || $user->can('workspace.member.update')
+            || $user->can('workspace.member.remove');
+
+        if (! $hasWorkspaceAuthority) {
+            return false;
         }
 
-        return false;
+        return $user->canViewAllDivisions()
+            || $user->inDivision($this->division_id);
     }
 
     /*

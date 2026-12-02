@@ -74,18 +74,14 @@ public function store(Request $request, Division $division): JsonResponse
     // Hanya Super Admin dan Admin yang boleh membuat workspace
     // ========================================
 
-    $canManageDivision = false;
-
-    if ($user->isSuperAdmin()) {
-        $canManageDivision = true;
-    } elseif (
-        $user->managesDivision() &&
-        $user->divisions()
-            ->where('divisions.id', $division->id)
-            ->exists()
-    ) {
-        $canManageDivision = true;
-    }
+    $canManageDivision = $user->isSuperAdmin()
+        || (
+            $user->can('workspace.create')
+            && (
+                $user->canViewAllDivisions()
+                || $user->inDivision($division->id)
+            )
+        );
 
     abort_unless(
         $canManageDivision,
