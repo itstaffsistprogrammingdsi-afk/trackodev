@@ -20,7 +20,9 @@ import { useLanguage } from "@/context/LanguageContext";
 type Props = {
   workspace: Workspace;
   divisionId: string;
-  canManage: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  canShare: boolean;
   onEdit: (workspace: Workspace) => void;
   view?: "grid" | "list";
 };
@@ -38,7 +40,9 @@ function formatDate(value: string, locale: string): string {
 export default function WorkspaceCard({
   workspace,
   divisionId,
-  canManage,
+  canEdit,
+  canDelete,
+  canShare,
   onEdit,
   view = "grid",
 }: Props) {
@@ -84,11 +88,14 @@ export default function WorkspaceCard({
     }
   };
 
-  const menu = canManage ? (
+  const menu = canEdit || canDelete || canShare ? (
     <WorkspaceMenu
       workspace={workspace}
       menuOpen={menuOpen}
       setMenuOpen={setMenuOpen}
+      canEdit={canEdit}
+      canDelete={canDelete}
+      canShare={canShare}
       onShare={() => {
         setMenuOpen(false);
         setMembersOpen(true);
@@ -211,6 +218,9 @@ function WorkspaceMenu({
   workspace,
   menuOpen,
   setMenuOpen,
+  canEdit,
+  canDelete,
+  canShare,
   onEdit,
   onShare,
   onDelete,
@@ -219,6 +229,9 @@ function WorkspaceMenu({
   workspace: Workspace;
   menuOpen: boolean;
   setMenuOpen: (value: boolean) => void;
+  canEdit: boolean;
+  canDelete: boolean;
+  canShare: boolean;
   onEdit: () => void;
   onShare: () => void;
   onDelete: () => void;
@@ -246,31 +259,37 @@ function WorkspaceMenu({
         onClose={() => setMenuOpen(false)}
         className="w-52"
       >
-        <DropdownItem
-          icon={<Users className="h-4 w-4" />}
-          onClick={onShare}
-          onItemClick={() => setMenuOpen(false)}
-        >
-          {t("Bagikan akses", "Share access")}
-        </DropdownItem>
+        {canShare ? (
+          <DropdownItem
+            icon={<Users className="h-4 w-4" />}
+            onClick={onShare}
+            onItemClick={() => setMenuOpen(false)}
+          >
+            {t("Bagikan akses", "Share access")}
+          </DropdownItem>
+        ) : null}
 
-        <DropdownItem
-          icon={<Pencil className="h-4 w-4" />}
-          onClick={onEdit}
-          onItemClick={() => setMenuOpen(false)}
-        >
-          {t("Edit workspace", "Edit workspace")}
-        </DropdownItem>
+        {canEdit ? (
+          <DropdownItem
+            icon={<Pencil className="h-4 w-4" />}
+            onClick={onEdit}
+            onItemClick={() => setMenuOpen(false)}
+          >
+            {t("Edit workspace", "Edit workspace")}
+          </DropdownItem>
+        ) : null}
 
-        <DropdownItem
-          icon={<Trash2 className="h-4 w-4" />}
-          danger
-          disabled={deleting}
-          onClick={onDelete}
-          onItemClick={() => setMenuOpen(false)}
-        >
-          {t("Hapus workspace", "Delete workspace")}
-        </DropdownItem>
+        {canDelete ? (
+          <DropdownItem
+            icon={<Trash2 className="h-4 w-4" />}
+            danger
+            disabled={deleting}
+            onClick={onDelete}
+            onItemClick={() => setMenuOpen(false)}
+          >
+            {t("Hapus workspace", "Delete workspace")}
+          </DropdownItem>
+        ) : null}
       </Dropdown>
     </>
   );

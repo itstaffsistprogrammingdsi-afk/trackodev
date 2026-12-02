@@ -41,7 +41,7 @@ export default function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const divisionId = id ?? "";
 
-  const { user, loading: authLoading } = useAuth();
+  const { can, loading: authLoading } = useAuth();
   const { t, locale } = useLanguage();
   const { data, isLoading: workspacesLoading } = useWorkspaces(divisionId);
   const { data: division } = useDivision(divisionId);
@@ -66,12 +66,15 @@ export default function WorkspacePage() {
 
   const isLoading = authLoading || workspacesLoading;
 
-  const canManageWorkspace = useMemo(() => {
-    if (!user?.roles || !Array.isArray(user.roles)) return false;
-    return user.roles.some((role) =>
-      ["super_admin", "admin", "manager"].includes(role),
-    );
-  }, [user]);
+  const canCreateWorkspace = can("workspace.create");
+  const canEditWorkspace = can("workspace.update");
+  const canDeleteWorkspace = can("workspace.delete");
+  const canShareWorkspace =
+    canEditWorkspace ||
+    can("workspace.member.view") ||
+    can("workspace.member.add") ||
+    can("workspace.member.update") ||
+    can("workspace.member.remove");
 
   const safeWorkspaces = useMemo(() => {
     return Array.isArray(data) ? data : [];
@@ -199,7 +202,7 @@ export default function WorkspacePage() {
               <span>{t("Aktivitas", "Activity")}</span>
             </Link>
 
-            {canManageWorkspace ? (
+            {canCreateWorkspace ? (
               <button
                 onClick={openCreateModal}
                 className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-control bg-accent px-3.5 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:flex-none"
@@ -317,7 +320,7 @@ export default function WorkspacePage() {
                   "No workspaces match “{query}”.",
                   { query: searchQuery.trim() },
                 )
-              : canManageWorkspace
+              : canCreateWorkspace
                 ? t(
                     "Buat workspace pertama untuk mulai mengelompokkan project dan campaign divisi Anda.",
                     "Create your first workspace to start grouping your division's projects and campaigns.",
@@ -328,7 +331,7 @@ export default function WorkspacePage() {
                   )
           }
           action={
-            !searchQuery && canManageWorkspace
+            !searchQuery && canCreateWorkspace
               ? {
                   label: t("Buat workspace", "Create workspace"),
                   onClick: openCreateModal,
@@ -348,7 +351,9 @@ export default function WorkspacePage() {
               <WorkspaceCard
                 workspace={workspace}
                 divisionId={divisionId}
-                canManage={canManageWorkspace}
+                canEdit={canEditWorkspace}
+                canDelete={canDeleteWorkspace}
+                canShare={canShareWorkspace}
                 onEdit={openEditModal}
                 view="grid"
               />
@@ -366,7 +371,9 @@ export default function WorkspacePage() {
               <WorkspaceCard
                 workspace={workspace}
                 divisionId={divisionId}
-                canManage={canManageWorkspace}
+                canEdit={canEditWorkspace}
+                canDelete={canDeleteWorkspace}
+                canShare={canShareWorkspace}
                 onEdit={openEditModal}
                 view="list"
               />
