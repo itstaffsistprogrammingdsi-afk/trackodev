@@ -1,20 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, KeyRound, RefreshCw } from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/context/LanguageContext";
+import type { PermissionCatalogModule } from "@/features/user/types";
+import { confirmDialog, toast } from "@/lib/feedback";
+import PermissionMatrix from "../components/PermissionMatrix";
 import RoleList from "../components/RoleList";
-import { useRoleAccess } from "../hooks/useRoles";
+import { useRoleAccess, useUpdateRolePermissions } from "../hooks/useRoles";
 import type { RoleSummary } from "../types";
 
 export default function RoleAccessPage() {
   const { t } = useLanguage();
   const { data, isLoading, isError, refetch } = useRoleAccess();
+  const updateRole = useUpdateRolePermissions();
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [baseline, setBaseline] = useState<Set<string>>(new Set());
 
   const selectedRole =
     data?.roles.find((role) => role.id === selectedRoleId) ?? null;
+  const readOnly = selectedRole?.is_locked ?? false;
 
   useEffect(() => {
     if (!data?.roles.length) return;
@@ -26,6 +33,134 @@ export default function RoleAccessPage() {
       data.roles.find((role) => !role.is_locked) ?? data.roles[0];
     setSelectedRoleId(firstEditable.id);
   }, [data, selectedRoleId]);
+
+  useEffect(() => {
+    if (!selectedRole) return;
+    const next = new Set(selectedRole.permissions);
+    setSelected(next);
+    setBaseline(new Set(next));
+  }, [selectedRole]);
+
+  const isDirty = useMemo(() => {
+    if (selected.size !== baseline.size) return true;
+    for (const permission of selected) {
+      if (!baseline.has(permission)) return true;
+    }
+    return false;
+  }, [baseline, selected]);
+
+  const changeCount = useMemo(() => {
+    let count = 0;
+    for (const permission of selected) {
+      if (!baseline.has(permission)) count += 1;
+    }
+    for (const permission of baseline) {
+      if (!selected.has(permission)) count += 1;
+    }
+    return count;
+  }, [baseline, selected]);
+
+  const addWithDependencies = (
+    next: Set<string>,
+    name: string,
+    seen = new Set<string>(),
+  ) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    next.add(name);
+    for (const dependency of data?.dependencies[name] ?? []) {
+      addWithDependencies(next, dependency, seen);
+    }
+  };
+
+  const removeWithDependents = (
+    next: Set<string>,
+    name: string,
+    seen = new Set<string>(),
+  ) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    next.delete(name);
+    for (const [permission, dependencies] of Object.entries(
+      data?.dependencies ?? {},
+    )) {
+      if (dependencies.includes(name)) {
+        removeWithDependents(next, permission, seen);
+      }
+    }
+  };
+
+  const togglePermission = (name: string, checked: boolean) => {
+    if (readOnly) return;
+    const next = new Set(selected);
+    if (checked) addWithDependencies(next, name);
+    else removeWithDependents(next, name);
+    setSelected(next);
+  };
+
+  const toggleModule = (
+    module: PermissionCatalogModule,
+    checked: boolean,
+  ) => {
+    if (readOnly) return;
+    const next = new Set(selected);
+    for (const permission of module.permissions) {
+      if (checked) addWithDependencies(next, permission.name);
+      else removeWithDependents(next, permission.name);
+    }
+    setSelected(next);
+  };
+
+  const selectAll = () => {
+    if (readOnly || !data) return;
+    const next = new Set<string>();
+    for (const module of data.permission_catalog) {
+      for (const permission of module.permissions) {
+        addWithDependencies(next, permission.name);
+      }
+    }
+    setSelected(next);
+  };
+
+  const clearAll = () => {
+    if (readOnly) return;
+    setSelected(new Set());
+  };
+
+  const handleSelectRole = async (role: RoleSummary) => {
+    if (role.id === selectedRoleId) return;
+    if (isDirty) {
+      const confirmed = await confirmDialog({
+        title: t("Batalkan perubahan?", "Discard changes?"),
+        message: t(
+          "Perubahan pada role ini belum disimpan.",
+          "Changes to this role have not been saved.",
+        ),
+        confirmText: t("Batalkan", "Discard"),
+        cancelText: t("Kembali", "Keep editing"),
+        variant: "danger",
+      });
+      if (!confirmed) return;
+    }
+    setSelectedRoleId(role.id);
+  };
+
+  const save = async () => {
+    if (!selectedRole || readOnly || !isDirty || selected.size === 0) return;
+
+    try {
+      await updateRole.mutateAsync({
+        roleId: selectedRole.id,
+        permissions: [...selected].sort(),
+      });
+      setBaseline(new Set(selected));
+      toast.success(t("Akses role disimpan.", "Role access saved."));
+    } catch {
+      toast.error(
+        t("Gagal menyimpan akses role.", "Failed to save role access."),
+      );
+    }
+  };
 
   if (isLoading) {
     return (
@@ -80,23 +215,110 @@ export default function RoleAccessPage() {
         <RoleList
           roles={data.roles}
           selectedId={selectedRoleId}
-          onSelect={(role: RoleSummary) => setSelectedRoleId(role.id)}
+          onSelect={(role) => void handleSelectRole(role)}
         />
 
-        <section className="rounded-panel border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold text-fg">
-            {selectedRole?.label ?? t("Pilih role", "Select a role")}
-          </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            {selectedRole?.description ||
-              t("Tidak ada deskripsi.", "No description.")}
-          </p>
-          <p className="mt-4 text-sm text-fg-subtle">
-            {t(
-              "Matrix permission akan ditambahkan pada task berikutnya.",
-              "The permission matrix is added in the next task.",
-            )}
-          </p>
+        <section className="space-y-4 rounded-panel border border-line bg-surface p-5">
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-fg">
+                {selectedRole?.label ?? t("Pilih role", "Select a role")}
+                {selectedRole?.is_locked ? (
+                  <span className="rounded-full bg-surface-muted px-2 py-0.5 text-2xs font-medium text-fg-subtle">
+                    {t("Terkunci", "Locked")}
+                  </span>
+                ) : null}
+              </h2>
+              <p className="mt-1 text-sm text-fg-muted">
+                {selectedRole?.description ||
+                  t("Tidak ada deskripsi.", "No description.")}
+              </p>
+            </div>
+
+            {!readOnly ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={selectAll}
+                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg"
+                >
+                  {t("Pilih semua", "Select all")}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg"
+                >
+                  {t("Kosongkan", "Clear")}
+                </button>
+              </div>
+            ) : null}
+          </header>
+
+          {selectedRole?.is_locked ? (
+            <p className="rounded-card bg-accent-soft p-3 text-sm text-accent">
+              {t(
+                "Super Admin selalu memiliki seluruh akses. Permission role ini tidak dapat diubah.",
+                "Super Admin always has full access. This role's permissions cannot be changed.",
+              )}
+            </p>
+          ) : null}
+
+          <PermissionMatrix
+            modules={data.permission_catalog}
+            selected={selected}
+            readOnly={readOnly}
+            onToggle={togglePermission}
+            onToggleModule={toggleModule}
+          />
+
+          {!readOnly ? (
+            <footer className="sticky bottom-0 -mx-5 -mb-5 mt-4 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-fg-muted">
+                  {selected.size === 0
+                    ? t(
+                        "Role harus memiliki minimal satu permission.",
+                        "A role must have at least one permission.",
+                      )
+                    : changeCount > 0
+                      ? t("{count} perubahan", "{count} changes", {
+                          count: changeCount,
+                        })
+                      : t("Tidak ada perubahan", "No changes")}
+                  <span className="mt-0.5 block text-2xs text-fg-subtle">
+                    {t(
+                      "Perubahan berlaku setelah pengguna memuat ulang halaman.",
+                      "Changes apply after users reload the page.",
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(new Set(baseline))}
+                    disabled={!isDirty}
+                    className="h-9 rounded-control border border-line bg-surface px-3 text-sm font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {t("Batal", "Reset")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    disabled={
+                      !isDirty || selected.size === 0 || updateRole.isPending
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3.5 text-sm font-medium text-accent-fg hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {updateRole.isPending
+                      ? t("Menyimpan...", "Saving...")
+                      : t("Simpan", "Save")}
+                  </button>
+                </div>
+              </div>
+            </footer>
+          ) : null}
         </section>
       </div>
     </div>
