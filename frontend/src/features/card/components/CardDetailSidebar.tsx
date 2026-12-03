@@ -119,7 +119,7 @@ export default function CardDetailSidebar({
   briefLoading,
   fetchBriefAttachments,
 }: Props) {
-  const { can, hasRole, managesDivision, user } = useAuth();
+  const { can, hasRole, hasDivisionScope, user } = useAuth();
   const { t } = useLanguage();
   const toggleMembers = () => setShowMembers((prev) => !prev);
   const toggleDueDate = () => setShowDueDate((prev) => !prev);
@@ -150,8 +150,9 @@ export default function CardDetailSidebar({
     });
   const canEditDueDate =
     card.created_by?.id === user?.id ||
-    managesDivision() ||
+    hasDivisionScope() ||
     hasRole("super_admin");
+  const canDeleteCard = can("card.delete") || can("task.delete");
   const dueDatePermissionMessage = t(
     "Hanya pembuat card, Admin, atau Super Admin yang dapat mengubah due date.",
     "Only the card creator, Admin, or Super Admin can change the due date.",
@@ -354,35 +355,37 @@ export default function CardDetailSidebar({
       {/* ========================================= */}
       {/* ACTIONS */}
       {/* ========================================= */}
-      <div className="border-t border-line pt-4">
-        <h3 className="mb-2 px-2.5 text-[11px] font-medium text-fg-subtle">
-          {t("Tindakan", "Actions")}
-        </h3>
+      {canDeleteCard && (
+        <div className="border-t border-line pt-4">
+          <h3 className="mb-2 px-2.5 text-[11px] font-medium text-fg-subtle">
+            {t("Tindakan", "Actions")}
+          </h3>
 
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={deleteDisabled}
-            title={
-              deleteDisabled
-                ? t(
-                    "Card yang sudah melewati deadline tidak dapat dihapus",
-                    "Cards past their deadline cannot be deleted",
-                  )
-                : t("Hapus card", "Delete card")
-            }
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-control border border-danger/20 bg-danger-soft px-4 text-xs font-medium text-danger transition-colors hover:bg-danger-soft/70 disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-fg-subtle"
-          >
-            <Trash2 size={15} />
-            <span>
-              {deleteDisabled
-                ? t("Tidak dapat dihapus", "Cannot be deleted")
-                : t("Hapus card", "Delete card")}
-            </span>
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleteDisabled}
+              title={
+                deleteDisabled
+                  ? t(
+                      "Card yang sudah melewati deadline tidak dapat dihapus",
+                      "Cards past their deadline cannot be deleted",
+                    )
+                  : t("Hapus card", "Delete card")
+              }
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-control border border-danger/20 bg-danger-soft px-4 text-xs font-medium text-danger transition-colors hover:bg-danger-soft/70 disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-fg-subtle"
+            >
+              <Trash2 size={15} />
+              <span>
+                {deleteDisabled
+                  ? t("Tidak dapat dihapus", "Cannot be deleted")
+                  : t("Hapus card", "Delete card")}
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

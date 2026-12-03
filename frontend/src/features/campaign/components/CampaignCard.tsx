@@ -32,7 +32,7 @@ export default function CampaignCard({
   }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { t, locale } = useLanguage();
 
   const [showMembers, setShowMembers] = useState(false);
@@ -46,7 +46,13 @@ export default function CampaignCard({
   const [moving, setMoving] = useState(false);
 
   const isSuperAdmin = user?.roles?.includes("super_admin") ?? false;
-  const isAdmin = user?.roles?.some((role) => ["admin", "manager"].includes(role)) ?? false;
+  const isAdmin = user?.roles?.some((role) =>
+    ["manager", "spv", "admin", "koordinator"].includes(role),
+  ) ?? false;
+  const canUpdateCampaign = can("campaign.update");
+  const canDeleteCampaign = can("campaign.delete");
+  const canManageMembers = can("campaign.member.add");
+  const canRemoveMembers = can("campaign.member.remove");
 
   const [name, setName] = useState(campaign.name ?? "");
   const [description, setDescription] = useState(campaign.description ?? "");
@@ -379,37 +385,43 @@ export default function CampaignCard({
           <Users size={15} />
         </button>
 
-        <button
-          onClick={() => setShowEdit(true)}
-          className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
-          title={t("Edit campaign")}
-          aria-label={t("Edit {name}", "Edit {name}", { name })}
-        >
-          <Pencil size={15} />
-        </button>
+        {canUpdateCampaign && (
+          <button
+            onClick={() => setShowEdit(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
+            title={t("Edit campaign")}
+            aria-label={t("Edit {name}", "Edit {name}", { name })}
+          >
+            <Pencil size={15} />
+          </button>
+        )}
 
-        <button
-          onClick={() => setShowMove(true)}
-          className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
-          title={t("Pindah workspace", "Move workspace")}
-          aria-label={t(
-            "Pindahkan {name} ke workspace lain",
-            "Move {name} to another workspace",
-            { name },
-          )}
-        >
-          <ArrowRightLeft size={15} />
-        </button>
+        {canUpdateCampaign && (
+          <button
+            onClick={() => setShowMove(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
+            title={t("Pindah workspace", "Move workspace")}
+            aria-label={t(
+              "Pindahkan {name} ke workspace lain",
+              "Move {name} to another workspace",
+              { name },
+            )}
+          >
+            <ArrowRightLeft size={15} />
+          </button>
+        )}
 
-        <button
-          onClick={handleDeleteCampaign}
-          disabled={loading}
-          className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-          title={t("Hapus campaign", "Delete campaign")}
-          aria-label={t("Hapus {name}", "Delete {name}", { name })}
-        >
-          <Trash2 size={15} />
-        </button>
+        {canDeleteCampaign && (
+          <button
+            onClick={handleDeleteCampaign}
+            disabled={loading}
+            className="flex h-8 w-8 items-center justify-center rounded-control text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+            title={t("Hapus campaign", "Delete campaign")}
+            aria-label={t("Hapus {name}", "Delete {name}", { name })}
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
 
         <Link
           to={`/workspaces/${workspaceId}/campaigns/${campaign.id}`}
@@ -436,14 +448,19 @@ export default function CampaignCard({
                     "Anggota yang ditambahkan ke campaign ini, bukan seluruh anggota workspace.",
                     "Members added to this campaign, not all workspace members.",
                   )}{" "}
-                  {isSuperAdmin
-                    ? t(
-                        "Super Admin dapat menambahkan semua user.",
-                        "Super admins can add any user.",
-                      )
+                  {canManageMembers
+                    ? isSuperAdmin
+                      ? t(
+                          "Super Admin dapat menambahkan semua user.",
+                          "Super admins can add any user.",
+                        )
+                      : t(
+                          "Admin divisi asal akan menerima notifikasi untuk undangan lintas divisi.",
+                          "Admins of the origin division will be notified about cross-division invitations.",
+                        )
                     : t(
-                        "Admin divisi asal akan menerima notifikasi untuk undangan lintas divisi.",
-                        "Admins of the origin division will be notified about cross-division invitations.",
+                        "Anda dapat melihat anggota, tetapi tidak memiliki akses untuk menambah atau menghapusnya.",
+                        "You can view members, but cannot add or remove them.",
                       )}
                 </p>
               </div>
@@ -469,37 +486,41 @@ export default function CampaignCard({
                     key={member.id}
                     person={member}
                     action={
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMember(member.id)}
-                        disabled={loading}
-                        aria-label={t(
-                          "Hapus {name} dari campaign",
-                          "Remove {name} from campaign",
-                          { name: member.name },
-                        )}
-                        className="flex h-7 w-7 items-center justify-center rounded-[7px] text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-                      >
-                        <X size={13} aria-hidden="true" />
-                      </button>
+                      canRemoveMembers ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMember(member.id)}
+                          disabled={loading}
+                          aria-label={t(
+                            "Hapus {name} dari campaign",
+                            "Remove {name} from campaign",
+                            { name: member.name },
+                          )}
+                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                        >
+                          <X size={13} aria-hidden="true" />
+                        </button>
+                      ) : undefined
                     }
                   />
                 ))
               )}
             </div>
 
-            <MemberMentionInput
-              collaboratorOnly
-              workspaceId={workspaceId}
-              placeholder={
-                isSuperAdmin || isAdmin
-                  ? t("Cari anggota campaign", "Search campaign members")
-                  : undefined
-              }
-              onSelect={handleSelectUser}
-            />
+            {canManageMembers && (
+              <>
+                <MemberMentionInput
+                  collaboratorOnly
+                  workspaceId={workspaceId}
+                  placeholder={
+                    isSuperAdmin || isAdmin
+                      ? t("Cari anggota campaign", "Search campaign members")
+                      : undefined
+                  }
+                  onSelect={handleSelectUser}
+                />
 
-            {selectedUsers.length > 0 ? (
+                {selectedUsers.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {selectedUsers.map((user) => (
                   <span
@@ -521,6 +542,8 @@ export default function CampaignCard({
                 ))}
               </div>
             ) : null}
+              </>
+            )}
 
             <div className="flex justify-end gap-2">
               <button
@@ -529,22 +552,24 @@ export default function CampaignCard({
                 disabled={loading}
                 className="h-8 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted disabled:opacity-50"
               >
-                {t("Batal", "Cancel")}
+                {canManageMembers ? t("Batal", "Cancel") : t("Tutup", "Close")}
               </button>
 
-              <button
-                type="button"
-                onClick={handleAddMembers}
-                disabled={loading || selectedUsers.length === 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-strong disabled:opacity-50"
-              >
-                <Check size={13} aria-hidden="true" />
-                {loading
-                  ? t("Menyimpan…", "Saving…")
-                  : `${t("Tambah", "Add")}${
-                      selectedUsers.length ? ` ${selectedUsers.length}` : ""
-                    }`}
-              </button>
+              {canManageMembers && (
+                <button
+                  type="button"
+                  onClick={handleAddMembers}
+                  disabled={loading || selectedUsers.length === 0}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-strong disabled:opacity-50"
+                >
+                  <Check size={13} aria-hidden="true" />
+                  {loading
+                    ? t("Menyimpan…", "Saving…")
+                    : `${t("Tambah", "Add")}${
+                        selectedUsers.length ? ` ${selectedUsers.length}` : ""
+                      }`}
+                </button>
+              )}
             </div>
           </section>
         </div>

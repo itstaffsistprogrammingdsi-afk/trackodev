@@ -19,7 +19,6 @@ export const getDivisionAdminCandidates = async (): Promise<User[]> => {
   const res = await api.get("/users", {
     params: {
       all: 1,
-      role: "admin",
     },
   });
 

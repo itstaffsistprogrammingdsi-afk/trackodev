@@ -36,7 +36,7 @@ class AiReadDataService
 
     private function completionRanking(User $user, array $arguments): array
     {
-        if (! ($user->canViewAllDivisions() || $user->managesDivision()) || ! $user->can('my_work.ranking.view')) {
+        if (! ($user->canViewAllDivisions() || $user->hasDivisionScope()) || ! $user->can('my_work.ranking.view')) {
             return ['error' => 'Pengguna tidak memiliki izin melihat ranking penyelesai task.'];
         }
 

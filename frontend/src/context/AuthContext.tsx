@@ -36,10 +36,16 @@ type AuthContextType = {
   ) => boolean;
 
   /**
-   * Otoritas penuh atas divisi: role admin ATAU manager.
+   * Otoritas penuh atas divisi: Manager atau SPV.
    * Cerminan dari User::managesDivision() di backend.
    */
   managesDivision: () => boolean;
+
+  /**
+   * Scope data satu divisi: Manager, SPV, Admin, atau Koordinator.
+   * Cerminan dari User::hasDivisionScope() di backend.
+   */
+  hasDivisionScope: () => boolean;
 
   can: (
     permission: string
@@ -140,7 +146,18 @@ const loadUser = async (): Promise<void> => {
   const managesDivision = (): boolean => {
     const roles = user?.roles ?? [];
 
-    return roles.includes("admin") || roles.includes("manager");
+    return roles.includes("manager") || roles.includes("spv");
+  };
+
+  const hasDivisionScope = (): boolean => {
+    const roles = user?.roles ?? [];
+
+    return (
+      roles.includes("manager") ||
+      roles.includes("spv") ||
+      roles.includes("admin") ||
+      roles.includes("koordinator")
+    );
   };
 
   // ==========================================
@@ -175,6 +192,7 @@ const can = (
         loadUser,
         hasRole,
         managesDivision,
+        hasDivisionScope,
         can,
       }}
     >

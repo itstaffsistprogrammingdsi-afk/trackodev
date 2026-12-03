@@ -35,6 +35,10 @@ class User extends Authenticatable
 
     public const ROLE_MANAGER = 'manager';
 
+    public const ROLE_SPV = 'spv';
+
+    public const ROLE_KOORDINATOR = 'koordinator';
+
     public const ROLE_HRD = 'hrd';
 
     public const ROLE_USER = 'user';
@@ -146,17 +150,50 @@ class User extends Authenticatable
         );
     }
 
+    public function isSpv(): bool
+    {
+        return $this->hasRole(
+            self::ROLE_SPV
+        );
+    }
+
+    public function isKoordinator(): bool
+    {
+        return $this->hasRole(
+            self::ROLE_KOORDINATOR
+        );
+    }
+
     /**
-     * Otoritas penuh atas divisi: role admin ATAU manager.
+     * Otoritas penuh atas divisi: Manager & SPV.
      *
-     * Dipakai di semua gerbang otoritas divisi (policy, ResourceAccess,
-     * kepemilikan workspace/campaign) supaya admin & manager diperlakukan
-     * sama, termasuk untuk report. Cakupan datanya dibatasi per divisi,
-     * bukan lewat permission.
+     * Dipakai untuk aksi yang memang butuh kewenangan penuh (kelola
+     * division/workspace, bypass, dan operasi tulis lintas fungsi).
+     * Admin & Koordinator tetap punya scope divisi, tetapi CRUD-nya
+     * dibatasi lewat permission.
      */
     public function managesDivision(): bool
     {
-        return $this->isAdmin() || $this->isManager();
+        return $this->isManager() || $this->isSpv();
+    }
+
+    /**
+     * Scope data tingkat divisi untuk Manager, SPV, Admin, dan Koordinator.
+     *
+     * Dipakai untuk visibilitas baca (campaign, form, report, ranking,
+     * mirror) supaya keempat role bisa melihat data satu divisinya tanpa
+     * otomatis mendapat akses tulis penuh.
+     */
+    public function hasDivisionScope(): bool
+    {
+        return $this->hasAnyRole([
+            self::ROLE_MANAGER,
+            self::ROLE_SPV,
+            self::ROLE_ADMIN,
+            self::ROLE_KOORDINATOR,
+        ]) || $this->divisions()
+            ->wherePivot('role', 'admin')
+            ->exists();
     }
 
     /**
@@ -165,9 +202,18 @@ class User extends Authenticatable
      */
     public function isDivisionAdmin(): bool
     {
-        return $this->managesDivision() || $this->divisions()
-            ->wherePivot('role', 'admin')
-            ->exists();
+        return $this->hasDivisionScope();
+    }
+
+    /**
+     * Akun dengan hak istimewa tidak boleh menjadi target bypass admin
+     * divisi; hanya Super Admin yang boleh menargetkannya.
+     */
+    public function isPrivilegedAccount(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->isHrd()
+            || $this->hasDivisionScope();
     }
 
     public function isHrd(): bool
@@ -283,12 +329,10 @@ class User extends Authenticatable
             ->exists();
     }
 
-    /** Kepala Bagian sampai SPV direpresentasikan oleh admin divisi. */
+    /** Pemimpin kolaborasi: seluruh role ber-scope divisi dan Super Admin. */
     public function isCollaborationLeader(): bool
     {
-        return $this->isSuperAdmin() || $this->managesDivision() || $this->divisions()
-            ->wherePivot('role', 'admin')
-            ->exists();
+        return $this->isSuperAdmin() || $this->hasDivisionScope();
     }
 
     /**
@@ -367,7 +411,7 @@ public function accessibleCampaigns()
     }
 
     $userId = $this->id;
-    $divisionIds = $this->managesDivision()
+    $divisionIds = $this->hasDivisionScope()
         ? $this->divisions()->pluck('divisions.id')
         : collect();
 

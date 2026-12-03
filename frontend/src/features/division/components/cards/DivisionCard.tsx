@@ -59,8 +59,11 @@ function formatDate(value: string): string {
 export default function DivisionCard({ division, onManageMembers }: Props) {
   const navigate = useNavigate();
   const { language, t } = useLanguage();
-  const { hasRole, managesDivision } = useAuth();
+  const { hasRole, managesDivision, can } = useAuth();
   const canManageDivision = hasRole("super_admin") || managesDivision();
+  const canEditDivision = hasRole("super_admin") || can("division.update");
+  const canDeleteDivision = hasRole("super_admin") || can("division.delete");
+  const canManageMembers = hasRole("super_admin") || can("division.member.add");
 
   const deleteMutation = useDeleteDivision();
   const [showEditModal, setShowEditModal] = useState(false);
@@ -211,7 +214,7 @@ export default function DivisionCard({ division, onManageMembers }: Props) {
               onClose={() => setMenuOpen(false)}
               className="w-52"
             >
-              {canManageDivision ? (
+              {canManageMembers ? (
                 <DropdownItem
                   icon={<UserCog className="h-4 w-4" />}
                   onClick={() => onManageMembers?.(division)}
@@ -221,7 +224,7 @@ export default function DivisionCard({ division, onManageMembers }: Props) {
                 </DropdownItem>
               ) : null}
 
-              {canManageDivision ? (
+              {canEditDivision ? (
                 <DropdownItem
                   icon={<Pencil className="h-4 w-4" />}
                   onClick={() => setShowEditModal(true)}
@@ -239,7 +242,7 @@ export default function DivisionCard({ division, onManageMembers }: Props) {
                 {t("Detail aktivitas", "Activity details")}
               </DropdownItem>
 
-              {canManageDivision ? (
+              {canDeleteDivision ? (
                 <DropdownItem
                   icon={<Trash2 className="h-4 w-4" />}
                   danger

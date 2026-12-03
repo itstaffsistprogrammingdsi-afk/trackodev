@@ -30,7 +30,7 @@ export default function CampaignForm({
   onClose,
   onSuccess,
 }: Props) {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { t } = useLanguage();
   const {
     register,
@@ -51,7 +51,10 @@ export default function CampaignForm({
 
   const memberIds = watch("member_ids");
   const isSuperAdmin = user?.roles?.includes("super_admin") ?? false;
-  const isAdmin = user?.roles?.some((role) => ["admin", "manager"].includes(role)) ?? false;
+  const isAdmin = user?.roles?.some((role) =>
+    ["manager", "spv", "admin", "koordinator"].includes(role),
+  ) ?? false;
+  const canManageMembers = can("campaign.member.add");
 
   // ADD MEMBER
   const handleSelectUser = (user: User) => {
@@ -174,57 +177,59 @@ export default function CampaignForm({
           </select>
 
           {/* MEMBERS */}
-          <div>
-            <p className="mb-1 text-xs font-medium text-fg-muted">
-              {t("Anggota campaign", "Campaign members")}
-            </p>
+          {canManageMembers && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-fg-muted">
+                {t("Anggota campaign", "Campaign members")}
+              </p>
 
-            <p className="mb-2 text-2xs leading-5 text-fg-subtle">
-              {isSuperAdmin
-                ? t(
-                    "Super Admin dapat memilih user dari seluruh sistem.",
-                    "Super admins can pick users from the entire system.",
-                  )
-                : t(
-                    "Pilih anggota dari divisi mana pun. Admin divisi asal akan menerima notifikasi untuk undangan lintas divisi.",
-                    "Pick members from any division. Admins of the origin division will be notified about cross-division invitations.",
-                  )}
-            </p>
+              <p className="mb-2 text-2xs leading-5 text-fg-subtle">
+                {isSuperAdmin
+                  ? t(
+                      "Super Admin dapat memilih user dari seluruh sistem.",
+                      "Super admins can pick users from the entire system.",
+                    )
+                  : t(
+                      "Pilih anggota dari divisi mana pun. Admin divisi asal akan menerima notifikasi untuk undangan lintas divisi.",
+                      "Pick members from any division. Admins of the origin division will be notified about cross-division invitations.",
+                    )}
+              </p>
 
-            <MemberMentionInput
-              collaboratorOnly
-              workspaceId={workspaceId}
-              placeholder={
-                isSuperAdmin || isAdmin
-                  ? t("Cari anggota campaign", "Search campaign members")
-                  : undefined
-              }
-              onSelect={handleSelectUser}
-            />
+              <MemberMentionInput
+                collaboratorOnly
+                workspaceId={workspaceId}
+                placeholder={
+                  isSuperAdmin || isAdmin
+                    ? t("Cari anggota campaign", "Search campaign members")
+                    : undefined
+                }
+                onSelect={handleSelectUser}
+              />
 
-            {selectedUsers.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {selectedUsers.map((user) => (
-                  <span
-                    key={user.id}
-                    className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-2.5 pr-1 text-2xs font-medium text-accent"
-                  >
-                    {user.name}
-                    <button
-                      type="button"
-                      onClick={() => removeUser(user.id)}
-                      aria-label={t("Batalkan {name}", "Remove {name}", {
-                        name: user.name,
-                      })}
-                      className="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-accent/15"
+              {selectedUsers.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {selectedUsers.map((user) => (
+                    <span
+                      key={user.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-2.5 pr-1 text-2xs font-medium text-accent"
                     >
-                      <X size={11} aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
+                      {user.name}
+                      <button
+                        type="button"
+                        onClick={() => removeUser(user.id)}
+                        aria-label={t("Batalkan {name}", "Remove {name}", {
+                          name: user.name,
+                        })}
+                        className="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-accent/15"
+                      >
+                        <X size={11} aria-hidden="true" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* ACTION */}
           <div className="flex justify-end gap-2 border-t border-line pt-4">

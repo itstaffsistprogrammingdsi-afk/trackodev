@@ -54,8 +54,8 @@ final class ResourceAccess
             return true;
         }
 
-        // Admin/manager: otoritas penuh atas seluruh form di divisinya.
-        if ($user->managesDivision()) {
+        // Role ber-scope divisi: boleh melihat seluruh form di divisinya.
+        if ($user->hasDivisionScope()) {
             $form->loadMissing('workspace', 'creator.divisions');
 
             if ($form->workspace) {

@@ -128,8 +128,10 @@ class VirtualOfficeController extends Controller
     {
         return match (true) {
             $roles->contains(User::ROLE_SUPER_ADMIN) => 'Super Admin',
+            $roles->contains(User::ROLE_MANAGER) => 'Manager Divisi',
+            $roles->contains(User::ROLE_SPV) => 'SPV Divisi',
             $roles->contains(User::ROLE_ADMIN) => 'Admin Divisi',
-            $roles->contains(User::ROLE_MANAGER) => 'Manager',
+            $roles->contains(User::ROLE_KOORDINATOR) => 'Koordinator Divisi',
             $roles->contains(User::ROLE_HRD) => 'HRD',
             $roles->contains(User::ROLE_USER) => 'Member',
             default => 'Anggota',

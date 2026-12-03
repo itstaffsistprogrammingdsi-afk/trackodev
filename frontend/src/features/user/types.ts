@@ -1,7 +1,9 @@
 export type RoleType =
   | "super_admin"
-  | "admin"
   | "manager"
+  | "spv"
+  | "admin"
+  | "koordinator"
   | "hrd"
   | "user";
 

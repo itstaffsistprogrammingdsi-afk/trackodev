@@ -73,7 +73,7 @@ class CampaignController extends Controller
         // campaign di workspace tersebut. Admin dari division lain tetap
         // boleh membuka workspace jika ia diundang, tetapi hanya campaign
         // yang memang ia buat/ikuti yang boleh dikembalikan.
-        $hasOwningDivision = $user->managesDivision()
+        $hasOwningDivision = $user->hasDivisionScope()
             && $user->divisions()
                 ->where('divisions.id', $workspace->division_id)
                 ->exists();
@@ -164,9 +164,17 @@ class CampaignController extends Controller
             'Anda tidak memiliki hak untuk membuat campaign di workspace ini.'
         );
 
+        $requestedMemberIds = collect($request->member_ids ?? []);
+
+        abort_if(
+            $requestedMemberIds->isNotEmpty() && ! $actor->can('campaign.member.add'),
+            403,
+            'Role Anda tidak memiliki akses untuk menambahkan anggota campaign.'
+        );
+
         $this->ensureEligibleCollaborators(
-            $request->user(),
-            collect($request->member_ids ?? []),
+            $actor,
+            $requestedMemberIds,
             'member_ids',
             $workspace->division_id
         );

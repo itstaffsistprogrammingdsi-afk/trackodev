@@ -43,8 +43,10 @@ import { useLanguage } from "@/context/LanguageContext";
 
 type RoleType =
   | "super_admin"
-  | "admin"
   | "manager"
+  | "spv"
+  | "admin"
+  | "koordinator"
   | "hrd"
   | "user";
 
@@ -90,7 +92,11 @@ type PaginatedUsers = {
   stats: {
     total_users: number;
     total_super_admin: number;
+    total_manager?: number;
+    total_spv?: number;
     total_admin: number;
+    total_koordinator?: number;
+    total_hrd?: number;
     total_user?: number;
   };
 };
@@ -98,7 +104,11 @@ type PaginatedUsers = {
 type UserStats = {
   total_users: number;
   total_super_admin: number;
+  total_manager?: number;
+  total_spv?: number;
   total_admin: number;
+  total_koordinator?: number;
+  total_hrd?: number;
   total_user?: number;
 };
 
@@ -111,8 +121,10 @@ const roleStyle: Record<
   string
 > = {
   super_admin: "bg-accent-soft text-accent",
-  admin: "bg-info-soft text-info",
   manager: "bg-success-soft text-success",
+  spv: "bg-success-soft text-success",
+  admin: "bg-info-soft text-info",
+  koordinator: "bg-info-soft text-info",
   hrd: "bg-warning-soft text-warning",
   user: "bg-surface-muted text-fg-muted",
   unassigned: "bg-warning-soft text-warning",
@@ -136,8 +148,10 @@ const getUserRole = (
     user.role &&
     [
       "super_admin",
-      "admin",
       "manager",
+      "spv",
+      "admin",
+      "koordinator",
       "hrd",
       "user",
     ].includes(user.role)
@@ -156,8 +170,10 @@ const getUserRole = (
     if (
       [
         "super_admin",
-        "admin",
         "manager",
+        "spv",
+        "admin",
+        "koordinator",
         "hrd",
         "user",
       ].includes(firstRole)
@@ -251,7 +267,11 @@ export default function UserProfiles() {
     useState<UserStats>({
       total_users: 0,
       total_super_admin: 0,
+      total_manager: 0,
+      total_spv: 0,
       total_admin: 0,
+      total_koordinator: 0,
+      total_hrd: 0,
       total_user: 0,
     });
 
@@ -334,7 +354,11 @@ export default function UserProfiles() {
           res.data.stats || {
             total_users: 0,
             total_super_admin: 0,
+            total_manager: 0,
+            total_spv: 0,
             total_admin: 0,
+            total_koordinator: 0,
+            total_hrd: 0,
             total_user: 0,
           }
         );
@@ -578,7 +602,7 @@ export default function UserProfiles() {
       {/* STATS */}
       {/* ============================================ */}
 
-      <div className="mb-6 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
         <div className="bg-surface px-4 py-3.5">
           <p className="text-2xs font-medium text-fg-subtle">{t("Total user", "Total users")}</p>
           <p className="mt-1 text-lg font-semibold tabular-nums tracking-heading text-fg">
@@ -594,9 +618,16 @@ export default function UserProfiles() {
         </div>
 
         <div className="bg-surface px-4 py-3.5">
-          <p className="text-2xs font-medium text-fg-subtle">{t("Admin")}</p>
+          <p className="text-2xs font-medium text-fg-subtle">{t("Manager / SPV")}</p>
           <p className="mt-1 text-lg font-semibold tabular-nums tracking-heading text-fg">
-            {stats.total_admin}
+            {(stats.total_manager ?? 0) + (stats.total_spv ?? 0)}
+          </p>
+        </div>
+
+        <div className="bg-surface px-4 py-3.5">
+          <p className="text-2xs font-medium text-fg-subtle">{t("Admin / Koordinator")}</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums tracking-heading text-fg">
+            {stats.total_admin + (stats.total_koordinator ?? 0)}
           </p>
         </div>
       </div>
@@ -740,12 +771,20 @@ export default function UserProfiles() {
                 {t("Super Admin")}
               </option>
 
+              <option value="manager">
+                {t("Manager")}
+              </option>
+
+              <option value="spv">
+                {t("SPV")}
+              </option>
+
               <option value="admin">
                 {t("Admin")}
               </option>
 
-              <option value="manager">
-                {t("Manager")}
+              <option value="koordinator">
+                {t("Koordinator")}
               </option>
 
               <option value="hrd">
@@ -758,11 +797,11 @@ export default function UserProfiles() {
             </select>
 
             <p className="text-[11px] leading-5 text-fg-muted text-fg-subtle">
-              <strong>Manager</strong>: {t("akses penuh 1 divisi termasuk Report.", "full access to 1 division, including Reports.")}{" "}
-              <strong>Admin</strong>: {t("akses penuh divisi, tanpa Report.", "full access to the division, without Reports.")}{" "}
+              <strong>Super Admin</strong>: {t("seluruh sistem.", "the entire system.")}{" "}
+              <strong>Manager / SPV</strong>: {t("akses penuh satu divisi, termasuk Report.", "full access to one division, including Reports.")}{" "}
+              <strong>Admin / Koordinator</strong>: {t("scope satu divisi; create/update operasional, tanpa hapus data, tanpa kelola master, Report baca/preview/export tanpa QC.", "one-division scope; operational create/update, no data deletion, no master-data management, report read/preview/export without QC.")}{" "}
               <strong>HRD</strong>: {t("akses baca seluruh divisi tanpa hak mengubah data.", "read access to all divisions without the right to change data.")}{" "}
-              <strong>User</strong>: {t("terbatas pada campaign/task yang dibuat atau diikuti.", "limited to campaigns/tasks they created or joined.")}{" "}
-              <strong>Super Admin</strong>: {t("seluruh sistem.", "the entire system.")}
+              <strong>User</strong>: {t("terbatas pada campaign/task yang dibuat atau diikuti.", "limited to campaigns/tasks they created or joined.")}
             </p>
           </div>
         </div>

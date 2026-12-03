@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Board;
 use App\Models\Campaign;
+use App\Models\Card;
 use App\Models\Division;
+use App\Models\Label;
 use App\Models\User;
 use App\Models\Workspace;
 use Database\Seeders\PermissionSeeder;
@@ -23,111 +25,322 @@ class ManagerRoleTest extends TestCase
         $this->seed(PermissionSeeder::class);
     }
 
-    public function test_manager_has_full_division_access_like_legacy_admin(): void
+    public function test_manager_and_spv_have_full_division_access(): void
     {
-        [$manager, $division] = $this->userInDivisionWithRole('Manajer', User::ROLE_MANAGER);
-        $workspace = $this->workspaceInDivision($division);
-        $campaign = $this->campaignInWorkspace($workspace);
+        foreach ([User::ROLE_MANAGER, User::ROLE_SPV] as $role) {
+            [$leader, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $workspace = $this->workspaceInDivision($division);
+            $campaign = $this->campaignInWorkspace($workspace);
 
-        Sanctum::actingAs($manager);
+            Sanctum::actingAs($leader);
 
-        $this->postJson("/api/divisions/{$division->id}/workspaces", [
-            'name' => 'Workspace Manager',
-        ])->assertCreated();
+            $this->postJson("/api/divisions/{$division->id}/workspaces", [
+                'name' => "Workspace {$role}",
+            ])->assertCreated();
 
-        $this->putJson("/api/campaigns/{$campaign->id}", [
-            'description' => 'Diubah manager.',
-        ])->assertOk();
+            $this->putJson("/api/campaigns/{$campaign->id}", [
+                'description' => "Diubah {$role}.",
+            ])->assertOk();
 
-        $this->putJson("/api/workspaces/{$workspace->id}", [
-            'description' => 'Dikelola manager.',
-        ])->assertOk();
+            $this->putJson("/api/workspaces/{$workspace->id}", [
+                'description' => "Dikelola {$role}.",
+            ])->assertOk();
 
-        $this->getJson("/api/workspaces/{$workspace->id}/campaigns")
-            ->assertOk()
-            ->assertJsonFragment(['id' => $campaign->id]);
+            $this->putJson("/api/divisions/{$division->id}", [
+                'description' => "Divisi dikelola {$role}.",
+            ])->assertOk();
+
+            $this->getJson("/api/workspaces/{$workspace->id}/campaigns")
+                ->assertOk()
+                ->assertJsonFragment(['id' => $campaign->id]);
+        }
     }
 
-    public function test_manager_can_access_reports(): void
+    public function test_manager_and_spv_can_access_reports(): void
     {
-        [$manager, $division] = $this->userInDivisionWithRole('Manajer', User::ROLE_MANAGER);
-        $this->workspaceInDivision($division);
+        foreach ([User::ROLE_MANAGER, User::ROLE_SPV] as $role) {
+            [$leader, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $this->workspaceInDivision($division);
 
-        Sanctum::actingAs($manager);
+            Sanctum::actingAs($leader);
 
-        $this->getJson('/api/reports/filters-options')->assertOk();
-        $this->getJson('/api/reports/users')->assertOk();
+            $this->getJson('/api/reports/filters-options')->assertOk();
+            $this->getJson('/api/reports/users')->assertOk();
+            $this->getJson('/api/reports/summary')->assertOk();
+        }
     }
 
-    public function test_admin_reports_are_opt_in_via_user_management(): void
+    public function test_manager_and_spv_can_manage_division_members(): void
     {
-        [$admin, $division] = $this->userInDivisionWithRole('Admin', User::ROLE_ADMIN);
-        $workspace = $this->workspaceInDivision($division);
-        $campaign = $this->campaignInWorkspace($workspace);
+        foreach ([User::ROLE_MANAGER, User::ROLE_SPV] as $role) {
+            [$leader, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $target = User::factory()->create(['name' => "Target {$role}"]);
+            $target->assignRole(User::ROLE_USER);
 
-        Sanctum::actingAs($admin);
+            Sanctum::actingAs($leader);
 
-        // Punya otoritas divisi (kelola campaign/workspace)...
-        $this->putJson("/api/campaigns/{$campaign->id}", [
-            'description' => 'Diubah admin.',
-        ])->assertOk();
+            $this->postJson("/api/divisions/{$division->id}/members", [
+                'user_id' => $target->id,
+                'role' => 'member',
+            ])->assertOk();
 
-        // ...tetapi Report TIDAK aktif secara bawaan.
-        $this->getJson('/api/reports/filters-options')->assertForbidden();
-        $this->getJson('/api/reports/users')->assertForbidden();
-        $this->getJson('/api/reports/preview/pdf')->assertForbidden();
+            $this->assertTrue($target->fresh()->inDivision($division->id));
 
-        // Setelah Super Admin mencentang akses report di User Management
-        // (permission tambahan), admin bisa membuka Report.
-        $admin->givePermissionTo('report.view');
-        $this->getJson('/api/reports/filters-options')->assertOk();
-        $this->getJson('/api/reports/users')->assertOk();
+            $this->putJson("/api/divisions/{$division->id}/members/{$target->id}", [
+                'role' => 'admin',
+            ])->assertOk();
+
+            $this->deleteJson("/api/divisions/{$division->id}/members/{$target->id}")
+                ->assertOk();
+        }
     }
 
-    public function test_role_permissions_reflect_the_swap(): void
+    public function test_admin_and_koordinator_have_operational_crud_but_no_delete_or_master_management(): void
     {
-        $manager = User::factory()->create();
-        $manager->assignRole(User::ROLE_MANAGER);
+        foreach ([User::ROLE_ADMIN, User::ROLE_KOORDINATOR] as $role) {
+            [$operator, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $workspace = $this->workspaceInDivision($division);
+            $campaign = $this->campaignInWorkspace($workspace);
+            $board = $campaign->boards()->first();
+            $card = $this->cardInBoard($board, $operator);
+            $label = Label::create([
+                'name' => "Label {$role}",
+                'slug' => "label-{$role}",
+                'color' => '#2563eb',
+            ]);
 
-        $admin = User::factory()->create();
-        $admin->assignRole(User::ROLE_ADMIN);
+            Sanctum::actingAs($operator);
 
-        // Manager memiliki Report; admin mendapatkannya hanya bila dicentang
-        // sebagai akses tambahan di User Management.
-        foreach (['report.view', 'report.export', 'report.export.excel', 'report.export.pdf', 'report.preview', 'report.preview.pdf', 'report.qc', 'report.activity.view'] as $permission) {
-            $this->assertTrue($manager->can($permission), "Manager seharusnya memiliki {$permission}.");
-            $this->assertFalse($admin->can($permission), "Admin seharusnya TIDAK memiliki {$permission} secara bawaan.");
+            // Boleh create/update operasional.
+            $this->putJson("/api/campaigns/{$campaign->id}", [
+                'description' => "Diubah {$role}.",
+            ])->assertOk();
+
+            $this->postJson("/api/workspaces/{$workspace->id}/campaigns", [
+                'name' => "Campaign Baru {$role}",
+                'type' => 'group',
+            ])->assertCreated();
+
+            $memberCandidate = User::factory()->create();
+            $memberCandidate->assignRole(User::ROLE_USER);
+
+            $this->postJson("/api/workspaces/{$workspace->id}/campaigns", [
+                'name' => "Campaign Dengan Member {$role}",
+                'type' => 'group',
+                'member_ids' => [$memberCandidate->id],
+            ])->assertForbidden();
+
+            $this->postJson("/api/campaigns/{$campaign->id}/boards", [
+                'name' => "Board Baru {$role}",
+                'type' => 'todo',
+            ])->assertCreated();
+
+            $this->putJson("/api/cards/{$card->id}", [
+                'description' => "Card diubah {$role}.",
+            ])->assertOk();
+
+            // Tidak boleh delete data.
+            $this->deleteJson("/api/campaigns/{$campaign->id}")->assertForbidden();
+            $this->deleteJson("/api/boards/{$board->id}")->assertForbidden();
+            $this->deleteJson("/api/cards/{$card->id}")->assertForbidden();
+            $this->deleteJson("/api/labels/{$label->id}")->assertForbidden();
+
+            // Tidak boleh kelola master/struktur/anggota.
+            $this->postJson("/api/divisions/{$division->id}/workspaces", [
+                'name' => "Workspace Terlarang {$role}",
+            ])->assertForbidden();
+
+            $this->putJson("/api/workspaces/{$workspace->id}", [
+                'description' => 'Tidak boleh.',
+            ])->assertForbidden();
+
+            $this->putJson("/api/divisions/{$division->id}", [
+                'description' => 'Tidak boleh.',
+            ])->assertForbidden();
+
+            $member = User::factory()->create();
+            $member->assignRole(User::ROLE_USER);
+
+            $this->postJson("/api/divisions/{$division->id}/members", [
+                'user_id' => $member->id,
+                'role' => 'member',
+            ])->assertForbidden();
+
+            $this->postJson("/api/campaigns/{$campaign->id}/members", [
+                'user_id' => $member->id,
+            ])->assertForbidden();
+
+            $this->postJson('/api/labels', [
+                'name' => "Master Label {$role}",
+            ])->assertForbidden();
+
+            $this->postJson('/api/brands', [
+                'name' => "Master Brand {$role}",
+                'campaign_id' => $campaign->id,
+            ])->assertForbidden();
+        }
+    }
+
+    public function test_admin_and_koordinator_get_read_preview_export_report_but_not_qc_or_activity_log(): void
+    {
+        foreach ([User::ROLE_ADMIN, User::ROLE_KOORDINATOR] as $role) {
+            [$operator, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $this->workspaceInDivision($division);
+
+            Sanctum::actingAs($operator);
+
+            $this->getJson('/api/reports/filters-options')->assertOk();
+            $this->getJson('/api/reports/users')->assertOk();
+
+            foreach ([
+                'report.view',
+                'report.preview',
+                'report.preview.pdf',
+                'report.export',
+                'report.export.pdf',
+                'report.export.excel',
+            ] as $permission) {
+                $this->assertTrue($operator->can($permission), "{$role} seharusnya memiliki {$permission}.");
+            }
+
+            foreach (['report.qc', 'report.activity.view'] as $permission) {
+                $this->assertFalse($operator->can($permission), "{$role} tidak boleh memiliki {$permission}.");
+            }
+        }
+    }
+
+    public function test_super_admin_can_assign_spv_and_koordinator_through_user_management(): void
+    {
+        $superAdmin = $this->userWithRole(User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($superAdmin);
+
+        foreach ([User::ROLE_SPV, User::ROLE_KOORDINATOR] as $role) {
+            $email = "{$role}-".Str::lower(Str::random(8)).'@example.test';
+
+            $response = $this->postJson('/api/users', [
+                'name' => Str::headline($role),
+                'email' => $email,
+                'password' => 'PasswordBaru123',
+                'role' => $role,
+            ])->assertCreated();
+
+            $this->assertContains($role, $response->json('data.roles'));
+
+            $userId = $response->json('data.id');
+            $this->assertNotNull(User::query()->find($userId));
+            $this->assertTrue(User::query()->findOrFail($userId)->hasRole($role));
+        }
+    }
+
+    public function test_role_permissions_reflect_the_new_hierarchy(): void
+    {
+        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $spv = $this->userWithRole(User::ROLE_SPV);
+        $admin = $this->userWithRole(User::ROLE_ADMIN);
+        $koordinator = $this->userWithRole(User::ROLE_KOORDINATOR);
+
+        foreach ([$manager, $spv] as $leader) {
+            foreach ([
+                'campaign.view', 'campaign.create', 'campaign.update', 'campaign.delete',
+                'workspace.create', 'workspace.update', 'workspace.delete',
+                'division.view', 'division.update', 'division.member.add',
+                'card.view', 'card.create', 'card.update', 'card.delete',
+                'report.view', 'report.qc', 'report.export', 'report.activity.view',
+                'label.create', 'brand.create', 'form.create', 'form.delete',
+            ] as $permission) {
+                $this->assertTrue($leader->can($permission), "{$leader->name} seharusnya memiliki {$permission}.");
+            }
+
+            $this->assertTrue($leader->managesDivision());
+            $this->assertTrue($leader->hasDivisionScope());
+            $this->assertTrue($leader->isDivisionAdmin());
         }
 
-        foreach (['campaign.view', 'campaign.create', 'campaign.update', 'campaign.delete', 'board.create', 'card.assign', 'workspace.view', 'division.view'] as $permission) {
-            $this->assertTrue($manager->can($permission));
-            $this->assertTrue($admin->can($permission));
+        foreach ([$admin, $koordinator] as $operator) {
+            foreach ([
+                'campaign.view', 'campaign.create', 'campaign.update',
+                'board.create', 'board.update', 'card.view', 'card.create',
+                'card.update', 'card.assign', 'comment.create', 'comment.update',
+                'checklist.create', 'checklist.update', 'subtask.create',
+                'form.create', 'form.update', 'form.field.create', 'form.field.update',
+                'report.view', 'report.preview', 'report.export',
+            ] as $permission) {
+                $this->assertTrue($operator->can($permission), "{$operator->name} seharusnya memiliki {$permission}.");
+            }
+
+            foreach ([
+                'campaign.delete', 'board.delete', 'card.delete', 'label.delete',
+                'brand.delete', 'attachment.delete', 'comment.delete',
+                'checklist.delete', 'subtask.delete', 'form.delete', 'form.field.delete',
+                'division.update', 'division.member.add', 'division.member.update',
+                'division.member.remove', 'workspace.create', 'workspace.update',
+                'workspace.member.add', 'campaign.member.add', 'campaign.member.remove',
+                'label.create', 'label.update', 'brand.create', 'brand.update',
+                'task.view', 'task.create', 'task.update', 'task.delete', 'task.assign',
+                'user.bypass', 'report.qc', 'report.activity.view',
+            ] as $permission) {
+                $this->assertFalse($operator->can($permission), "{$operator->name} tidak boleh memiliki {$permission}.");
+            }
+
+            $this->assertFalse($operator->managesDivision());
+            $this->assertTrue($operator->hasDivisionScope());
+            $this->assertTrue($operator->isDivisionAdmin());
         }
 
-        // Permission istimewa yang tetap eksklusif Super Admin.
-        foreach (['user.view', 'user.create', 'user.delete', 'profile.view'] as $permission) {
-            $this->assertFalse($manager->can($permission));
-            $this->assertFalse($admin->can($permission));
-        }
+        // Admin & Koordinator sengaja identik.
+        $this->assertEquals(
+            $admin->getAllPermissions()->pluck('name')->sort()->values()->all(),
+            $koordinator->getAllPermissions()->pluck('name')->sort()->values()->all(),
+        );
 
-        $this->assertTrue($manager->managesDivision());
-        $this->assertTrue($admin->managesDivision());
-        $this->assertTrue($manager->isManager());
-        $this->assertTrue($admin->isAdmin());
+        // Permission istimewa tetap eksklusif Super Admin.
+        foreach ([$manager, $spv, $admin, $koordinator] as $role) {
+            foreach (['user.view', 'user.create', 'user.delete', 'profile.view', 'division.view_all'] as $permission) {
+                $this->assertFalse($role->can($permission), "{$role->name} tidak boleh memiliki {$permission}.");
+            }
+        }
+    }
+
+    public function test_admin_and_koordinator_are_limited_to_their_division_scope(): void
+    {
+        foreach ([User::ROLE_ADMIN, User::ROLE_KOORDINATOR] as $role) {
+            [$operator, $division] = $this->userInDivisionWithRole(Str::headline($role), $role);
+            $otherDivision = $this->createDivision("Lain {$role}");
+            $otherUser = $this->userInDivisionWithRole("Lain {$role}", User::ROLE_USER, $otherDivision)[0];
+
+            $ownWorkspace = $this->workspaceInDivision($division);
+            $ownCampaign = $this->campaignInWorkspace($ownWorkspace);
+            $foreignWorkspace = $this->workspaceInDivision($otherDivision);
+            $foreignCampaign = $this->campaignInWorkspace($foreignWorkspace);
+
+            Sanctum::actingAs($operator);
+
+            $this->getJson("/api/campaigns/{$ownCampaign->id}")->assertOk();
+            $this->getJson("/api/campaigns/{$foreignCampaign->id}")->assertForbidden();
+            $this->getJson("/api/reports/users/{$otherUser->id}/cards")->assertForbidden();
+        }
     }
 
     /**
      * @return array{0: User, 1: Division}
      */
-    private function userInDivisionWithRole(string $name, string $role): array
+    private function userInDivisionWithRole(string $name, string $role, ?Division $division = null): array
     {
-        $division = $this->createDivision($name);
+        $division ??= $this->createDivision($name);
 
         $user = User::factory()->create(['name' => "{$name} Divisi"]);
         $user->assignRole($role);
         $division->users()->attach($user->id, ['role' => 'member']);
 
         return [$user, $division];
+    }
+
+    private function userWithRole(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        return $user;
     }
 
     private function workspaceInDivision(Division $division): Workspace
@@ -156,6 +369,18 @@ class ManagerRoleTest extends TestCase
         ]);
 
         return $campaign;
+    }
+
+    private function cardInBoard(Board $board, User $creator): Card
+    {
+        return Card::create([
+            'board_id' => $board->id,
+            'campaign_id' => $board->campaign_id,
+            'title' => 'Card Operasional',
+            'created_by' => $creator->id,
+            'order' => 1,
+            'status' => 'todo',
+        ]);
     }
 
     private function createDivision(string $name): Division

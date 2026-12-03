@@ -414,7 +414,7 @@ class SystemNegativeFlowTest extends TestCase
 
     public function test_division_lists_notifications_and_bypass_are_scoped_to_the_current_user(): void
     {
-        $admin = $this->userWithRole(User::ROLE_ADMIN);
+        $admin = $this->userWithRole(User::ROLE_MANAGER);
         $regular = $this->userWithRole(User::ROLE_USER);
         $foreign = $this->userWithRole(User::ROLE_USER);
         $privileged = $this->userWithRole(User::ROLE_ADMIN);
@@ -511,7 +511,7 @@ class SystemNegativeFlowTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('designer_id');
 
         $this->assertDatabaseMissing('assignments', [
-            'form_submission_id' => $submission->id,
+            'submission_id' => $submission->id,
         ]);
     }
 

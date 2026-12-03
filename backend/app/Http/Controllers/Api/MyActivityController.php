@@ -413,7 +413,7 @@ class MyActivityController extends Controller
         $viewer = $request->user();
 
         abort_unless(
-            $viewer?->canViewAllDivisions() || $viewer?->managesDivision(),
+            $viewer?->canViewAllDivisions() || $viewer?->hasDivisionScope(),
             403,
             'Ranking hanya tersedia untuk admin dan pemegang akses semua divisi.'
         );

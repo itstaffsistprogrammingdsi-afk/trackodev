@@ -81,14 +81,17 @@ export default function AttachmentSection({
   supportsResultDescription = false,
   requiresQuantity = false,
 }: Props) {
-  const { can, hasRole, managesDivision } = useAuth();
+  const { can, hasRole } = useAuth();
   const { t, locale } = useLanguage();
   const sectionTitle = title ?? t("Lampiran", "Attachment");
-  const canManageResultAttachments =
-    can("attachment.delete") || can("task.update");
+  const canDeleteAttachment =
+    deleteEndpoint === "/brief-attachments"
+      ? can("brief_attachment.delete")
+      : can("attachment.delete");
+  const canManageResultAttachments = canDeleteAttachment;
   const canCreateResultDescriptionTemplate =
     supportsResultDescription &&
-    (managesDivision() || hasRole("super_admin"));
+    (can("result_template.create") || hasRole("super_admin"));
   const [uploading, setUploading] = useState(false);
 
   const [linkUrl, setLinkUrl] = useState("");
@@ -1110,16 +1113,18 @@ export default function AttachmentSection({
                           <span className="hidden md:inline">{t("Arsipkan", "Archive")}</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        aria-label={t("Hapus {name}", "Delete {name}", {
-                          name: item.file_name || item.link_url || t("attachment", "attachment"),
-                        })}
-                        onClick={() => handleDelete(item.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-[7px] text-danger transition-colors hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {canDeleteAttachment && (
+                        <button
+                          type="button"
+                          aria-label={t("Hapus {name}", "Delete {name}", {
+                            name: item.file_name || item.link_url || t("attachment", "attachment"),
+                          })}
+                          onClick={() => handleDelete(item.id)}
+                          className="flex h-8 w-8 items-center justify-center rounded-[7px] text-danger transition-colors hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

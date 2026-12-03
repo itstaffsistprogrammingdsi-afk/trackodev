@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { CardTask } from "../../types";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 
 interface Props {
   tasks: CardTask[];
@@ -26,6 +27,8 @@ export default function TaskSection({
   deleteTask,
 }: Props) {
   const { t } = useLanguage();
+  const { can } = useAuth();
+  const canDelete = can("checklist.delete");
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
 
@@ -133,16 +136,18 @@ export default function TaskSection({
               {task.title}
             </span>
 
-            <button
-              type="button"
-              aria-label={t("Hapus subtask {title}", "Delete subtask {title}", {
-                title: task.title,
-              })}
-              onClick={() => deleteTask(task.id)}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-fg-subtle opacity-0 transition-[opacity,color,background-color] hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30 group-hover:opacity-100 group-focus-within:opacity-100"
-            >
-              <Trash2 size={13} aria-hidden="true" />
-            </button>
+            {canDelete && (
+              <button
+                type="button"
+                aria-label={t("Hapus subtask {title}", "Delete subtask {title}", {
+                  title: task.title,
+                })}
+                onClick={() => deleteTask(task.id)}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-fg-subtle opacity-0 transition-[opacity,color,background-color] hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30 group-hover:opacity-100 group-focus-within:opacity-100"
+              >
+                <Trash2 size={13} aria-hidden="true" />
+              </button>
+            )}
           </div>
         ))}
       </div>

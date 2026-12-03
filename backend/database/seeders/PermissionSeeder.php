@@ -37,6 +37,14 @@ class PermissionSeeder extends Seeder
             'name' => 'manager',
             'guard_name' => 'web',
         ]);
+        $spv = Role::firstOrCreate([
+            'name' => 'spv',
+            'guard_name' => 'web',
+        ]);
+        $koordinator = Role::firstOrCreate([
+            'name' => 'koordinator',
+            'guard_name' => 'web',
+        ]);
         $hrd = Role::firstOrCreate([
             'name' => 'hrd',
             'guard_name' => 'web',
@@ -50,6 +58,8 @@ class PermissionSeeder extends Seeder
         $superAdmin->syncPermissions(Permission::where('guard_name', 'web')->get());
         $admin->syncPermissions(PermissionCatalog::adminPermissions());
         $manager->syncPermissions(PermissionCatalog::managerPermissions());
+        $spv->syncPermissions(PermissionCatalog::spvPermissions());
+        $koordinator->syncPermissions(PermissionCatalog::coordinatorPermissions());
         $hrd->syncPermissions(PermissionCatalog::hrdPermissions());
         $user->syncPermissions(PermissionCatalog::userPermissions());
 

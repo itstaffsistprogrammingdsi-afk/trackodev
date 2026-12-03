@@ -297,23 +297,12 @@ final class PermissionCatalog
     }
 
     /**
-     * Admin = otoritas penuh divisi, TANPA report secara bawaan.
+     * Manager & SPV = otoritas penuh divisi, termasuk Report.
      *
-     * Report untuk admin bersifat opt-in: Super Admin mencentangnya lewat
-     * User Management ("Atur akses"), sehingga tersimpan sebagai permission
-     * tambahan (direct permission) pada user admin tersebut. Otoritas
-     * divisinya tetap diatur lewat User::managesDivision(), bukan permission.
-     */
-    public static function adminPermissions(): array
-    {
-        return array_values(array_filter(
-            self::managerPermissions(),
-            fn (string $permission) => ! str_starts_with($permission, 'report.'),
-        ));
-    }
-
-    /**
-     * Manager = otoritas penuh divisi termasuk report (setara admin lama).
+     * Keduanya berada langsung di bawah Super Admin. Scope datanya satu
+     * divisi (lihat User::hasDivisionScope()), dan seluruh menu/fungsi
+     * operasional divisi tersedia. Yang tetap eksklusif Super Admin adalah
+     * manajemen user, pembuatan/penghapusan divisi, dan akses lintas divisi.
      */
     public static function managerPermissions(): array
     {
@@ -326,15 +315,87 @@ final class PermissionCatalog
             'user.permissions.view',
             'user.permissions.update',
             'division.create',
-            'division.update',
             'division.delete',
-            'division.member.add',
-            'division.member.update',
-            'division.member.remove',
             'profile.view',
             'dashboard.division_ranking.view',
             'division.view_all',
         ]));
+    }
+
+    public static function spvPermissions(): array
+    {
+        return self::managerPermissions();
+    }
+
+    /**
+     * Koordinator & Admin = role operasional di bawah Manager/SPV.
+     *
+     * Scope data tetap satu divisi, tetapi CRUD dibatasi:
+     * - boleh create/update pekerjaan operasional (campaign, board, card,
+     *   checklist, form, komentar, attachment);
+     * - tidak boleh menghapus data;
+     * - tidak boleh mengelola master/struktur (division, workspace, member,
+     *   label, brand);
+     * - report boleh dilihat, di-preview, dan diexport, tetapi tidak boleh
+     *   QC atau melihat activity log/download history.
+     *
+     * Permission legacy `task.*` sengaja dicabut karena route lama memakainya
+     * sebagai fallback yang bisa membuka aksi delete granular.
+     */
+    public static function coordinatorPermissions(): array
+    {
+        return array_values(array_diff(self::managerPermissions(), [
+            // Hapus data operasional.
+            'campaign.delete',
+            'board.delete',
+            'card.delete',
+            'label.delete',
+            'brand.delete',
+            'attachment.delete',
+            'brief_attachment.delete',
+            'comment.delete',
+            'checklist.delete',
+            'subtask.delete',
+            'form.delete',
+            'form.field.delete',
+            'workspace.delete',
+
+            // Master / struktur / keanggotaan.
+            'division.update',
+            'division.member.add',
+            'division.member.update',
+            'division.member.remove',
+            'workspace.create',
+            'workspace.update',
+            'workspace.member.add',
+            'workspace.member.update',
+            'workspace.member.remove',
+            'campaign.member.add',
+            'campaign.member.remove',
+            'label.create',
+            'label.update',
+            'brand.create',
+            'brand.update',
+
+            // Bypass akun adalah otoritas penuh (Manager/SPV/Super Admin).
+            'user.bypass',
+
+            // Permission kompatibilitas lama yang terlalu luas.
+            'task.view',
+            'task.create',
+            'task.update',
+            'task.delete',
+            'task.assign',
+
+            // Report: baca/preview/export saja.
+            'report.qc',
+            'report.activity.view',
+        ]));
+    }
+
+    public static function adminPermissions(): array
+    {
+        return self::coordinatorPermissions();
     }
 
     /**
@@ -387,7 +448,7 @@ final class PermissionCatalog
             'workspace.view',
             'campaign.view', 'campaign.create', 'campaign.update', 'campaign.delete',
             'campaign.member.view', 'campaign.member.add', 'campaign.member.remove',
-            'campaign.stats.view', 'campaign.progress.view', 'campaign.gantt.view',
+            'campaign.stats.view', 'campaign.progress.view',
             'campaign.overdue.view', 'campaign.health.view',
             'board.view', 'board.create', 'board.update', 'board.reorder', 'board.delete',
             'task.view', 'task.create', 'task.update', 'task.delete', 'task.assign',

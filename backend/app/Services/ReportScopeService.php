@@ -46,7 +46,7 @@ class ReportScopeService
 
     public function restrictCardQueryToViewerDivisions(Builder $query, User $viewer): void
     {
-        if ($viewer->canViewAllDivisions() || ! $viewer->managesDivision()) {
+        if ($viewer->canViewAllDivisions() || ! $viewer->hasDivisionScope()) {
             return;
         }
 
@@ -179,8 +179,7 @@ class ReportScopeService
             return false;
         }
 
-        $isDivisionAdmin = $user->managesDivision()
-            || $user->divisions->contains(fn ($division) => $division->pivot?->role === 'admin');
+        $isDivisionAdmin = $user->hasDivisionScope();
 
         return $isDivisionAdmin || $user->can('card.mirror.view');
     }
