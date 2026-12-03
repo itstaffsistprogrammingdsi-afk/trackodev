@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\ActivityLogService;
 use App\Support\PermissionCatalog;
 use App\Support\RoleCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RoleController extends Controller
 {
@@ -47,6 +52,82 @@ class RoleController extends Controller
                 'total_permissions' => $permissions->count(),
             ],
         ]);
+    }
+
+    public function update(Request $request, Role $role): JsonResponse
+    {
+        $this->authorizeSuperAdmin($request);
+
+        abort_if(
+            $role->name === 'super_admin',
+            403,
+            'Role Super Admin tidak dapat diubah.'
+        );
+
+        $validated = $request->validate([
+            'permissions' => ['present', 'array', 'min:1'],
+            'permissions.*' => [
+                'string',
+                'distinct',
+                Rule::exists('permissions', 'name')->where('guard_name', 'web'),
+            ],
+        ]);
+
+        $available = Permission::query()
+            ->where('guard_name', 'web')
+            ->pluck('name')
+            ->all();
+
+        $normalized = $this->withDependencies($validated['permissions'], $available);
+        $before = $role->permissions()->pluck('name')->sort()->values();
+
+        DB::transaction(function () use ($request, $role, $normalized, $before) {
+            $role->syncPermissions($normalized->all());
+
+            ActivityLogService::log(
+                $request->user(),
+                'role',
+                null,
+                'permissions_updated',
+                "Mengubah akses role {$role->name}",
+                [
+                    'role_id' => (string) $role->id,
+                    'role_name' => $role->name,
+                    'added' => $normalized->diff($before)->values()->all(),
+                    'removed' => $before->diff($normalized)->values()->all(),
+                ]
+            );
+        });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $role->load('permissions:id,name');
+        $role->users_count = $role->users()->count();
+
+        return response()->json([
+            'message' => 'Akses role berhasil diperbarui.',
+            'data' => $this->rolePayload($role),
+        ]);
+    }
+
+    private function withDependencies(array $permissions, array $available): Collection
+    {
+        $availableLookup = array_flip($available);
+        $normalized = collect($permissions)->unique()->values();
+        $queue = $normalized->all();
+
+        while ($queue !== []) {
+            $permission = array_shift($queue);
+
+            foreach (PermissionCatalog::dependenciesFor($permission) as $dependency) {
+                if (isset($availableLookup[$dependency]) && ! $normalized->contains($dependency)) {
+                    $normalized->push($dependency);
+                    $queue[] = $dependency;
+                }
+            }
+        }
+
+        return $normalized->sort()->values();
     }
 
     private function rolePayload(Role $role): array

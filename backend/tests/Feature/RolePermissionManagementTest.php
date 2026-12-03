@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\PermissionCatalog;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -52,6 +54,87 @@ class RolePermissionManagementTest extends TestCase
         Sanctum::actingAs($user);
 
         $this->getJson('/api/roles')->assertForbidden();
+    }
+
+    public function test_super_admin_can_update_role_permissions(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $response = $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['workspace.view', 'workspace.update'],
+        ])->assertOk();
+
+        $this->assertTrue($role->fresh()->hasPermissionTo('workspace.update'));
+        $this->assertTrue($role->fresh()->hasPermissionTo('workspace.view'));
+        $this->assertContains('workspace.update', $response->json('data.permissions'));
+    }
+
+    public function test_role_permissions_include_transitive_dependencies(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['card.view'],
+        ])->assertOk();
+
+        $names = $role->fresh()->permissions->pluck('name');
+
+        $this->assertTrue($names->contains('card.view'));
+        $this->assertTrue($names->contains('campaign.view'));
+        $this->assertTrue($names->contains('board.view'));
+    }
+
+    public function test_super_admin_role_cannot_be_updated(): void
+    {
+        $role = Role::findByName('super_admin', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['workspace.view'],
+        ])->assertForbidden();
+    }
+
+    public function test_role_must_keep_at_least_one_permission(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => [],
+        ])->assertStatus(422);
+    }
+
+    public function test_unknown_permission_is_rejected(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['does.not.exist'],
+        ])->assertStatus(422);
+    }
+
+    public function test_role_update_is_audited_with_null_entity_id(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['workspace.view'],
+        ])->assertOk();
+
+        $log = ActivityLog::query()
+            ->where('entity_type', 'role')
+            ->where('action', 'permissions_updated')
+            ->latest()
+            ->first();
+
+        $this->assertNotNull($log);
+        $this->assertNull($log->entity_id);
+        $this->assertSame('manager', $log->meta['role_name']);
+        $this->assertContains('workspace.update', $log->meta['removed']);
     }
 
     private function superAdmin(): User

@@ -626,6 +626,7 @@ Route::middleware([
     Route::put('users/{user}/password', [UserController::class, 'resetPassword']);
 
     Route::get('roles', [RoleController::class, 'index']);
+    Route::put('roles/{role}', [RoleController::class, 'update']);
 
     Route::apiResource(
         'users',
