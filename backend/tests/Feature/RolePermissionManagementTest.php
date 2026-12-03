@@ -200,6 +200,22 @@ class RolePermissionManagementTest extends TestCase
         $this->assertContains('campaign', $types);
     }
 
+    public function test_seeder_preserves_customized_role_permissions(): void
+    {
+        $manager = Role::findByName('manager', 'web');
+        $manager->syncPermissions(['workspace.view']);
+
+        $this->seed(PermissionSeeder::class);
+
+        $names = $manager->fresh()->permissions->pluck('name')->all();
+
+        $this->assertSame(['workspace.view'], $names);
+
+        $superAdmin = Role::findByName('super_admin', 'web');
+        $allPermissions = Permission::where('guard_name', 'web')->pluck('name')->all();
+        $this->assertTrue($superAdmin->hasAllPermissions($allPermissions));
+    }
+
     private function superAdmin(): User
     {
         $user = User::factory()->create();
