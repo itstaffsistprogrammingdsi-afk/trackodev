@@ -292,6 +292,7 @@ class ReportController extends Controller
 
         $query = ActivityLog::query()
             ->where('user_id', $user->id)
+            ->where('entity_type', '!=', 'role')
             ->select([
                 'id', 'user_id', 'entity_type', 'entity_id', 'action',
                 'description', 'meta', 'created_at',

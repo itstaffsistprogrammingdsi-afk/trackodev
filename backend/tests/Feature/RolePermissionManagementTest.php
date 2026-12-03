@@ -137,6 +137,69 @@ class RolePermissionManagementTest extends TestCase
         $this->assertContains('workspace.update', $log->meta['removed']);
     }
 
+    public function test_role_logs_are_hidden_from_dashboard_activities(): void
+    {
+        $admin = $this->superAdmin();
+
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'entity_type' => 'role',
+            'entity_id' => null,
+            'action' => 'permissions_updated',
+            'description' => 'Mengubah akses role Manager',
+        ]);
+
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'entity_type' => 'campaign',
+            'entity_id' => null,
+            'action' => 'created',
+            'description' => 'Membuat campaign',
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $types = collect(
+            $this->getJson('/api/dashboard/activities')->assertOk()->json('activities.data')
+        )->pluck('entity_type');
+
+        $this->assertNotContains('role', $types);
+        $this->assertContains('campaign', $types);
+    }
+
+    public function test_role_logs_are_hidden_from_report_activity_logs(): void
+    {
+        $admin = $this->superAdmin();
+        $target = User::factory()->create();
+
+        ActivityLog::create([
+            'user_id' => $target->id,
+            'entity_type' => 'role',
+            'entity_id' => null,
+            'action' => 'permissions_updated',
+            'description' => 'Mengubah akses role Manager',
+        ]);
+
+        ActivityLog::create([
+            'user_id' => $target->id,
+            'entity_type' => 'campaign',
+            'entity_id' => null,
+            'action' => 'created',
+            'description' => 'Membuat campaign',
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $types = collect(
+            $this->getJson("/api/reports/users/{$target->id}/activity-logs")
+                ->assertOk()
+                ->json('data')
+        )->pluck('entity_type');
+
+        $this->assertNotContains('role', $types);
+        $this->assertContains('campaign', $types);
+    }
+
     private function superAdmin(): User
     {
         $user = User::factory()->create();
