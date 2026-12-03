@@ -109,8 +109,11 @@ const { campaignId } = useParams<{ campaignId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const id = campaignId ?? "";
   const requestedCardId = searchParams.get("card");
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { t } = useLanguage();
+  const canCreateBoard = can("board.create") || can("campaign.create");
+  const canUpdateBoard = can("board.update") || can("campaign.update");
+  const canDeleteBoard = can("board.delete") || can("campaign.delete");
 
   const { data, isLoading, refetch } = useBoards(id);
   const { data: campaign, isLoading: isCampaignLoading } = useQuery<Campaign>({
@@ -704,14 +707,16 @@ const { campaignId } = useParams<{ campaignId: string }>();
         </div>
 
           {/* ADD COLUMN BUTTON */}
-          <button
-            type="button"
-            onClick={() => setIsCreateOpen(true)}
-            className="flex shrink-0 items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-medium text-accent-fg transition-colors duration-150 hover:bg-accent-strong"
-          >
-            <Plus size={15} />
-            <span>{t("Kolom", "Column")}</span>
-          </button>
+          {canCreateBoard && (
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="flex shrink-0 items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-medium text-accent-fg transition-colors duration-150 hover:bg-accent-strong"
+            >
+              <Plus size={15} />
+              <span>{t("Kolom", "Column")}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -820,10 +825,14 @@ const { campaignId } = useParams<{ campaignId: string }>();
           "Buat kolom pertama seperti To do, In progress, atau Done untuk mulai mengatur alur kerja.",
           "Create your first column, such as To do, In progress, or Done, to start organizing the workflow.",
         )}
-        action={{
-          label: t("Tambah kolom", "Add column"),
-          onClick: () => setIsCreateOpen(true),
-        }}
+        action={
+          canCreateBoard
+            ? {
+                label: t("Tambah kolom", "Add column"),
+                onClick: () => setIsCreateOpen(true),
+              }
+            : undefined
+        }
         className="py-16"
       />
     ) : isSearchActive && filteredCardCount === 0 ? (
@@ -861,8 +870,8 @@ const { campaignId } = useParams<{ campaignId: string }>();
               onCardCreated={refetch}
               onRefresh={refetch}
               onOpenCard={setSelectedCard}
-              onEdit={() => setEditingBoard(board)}
-              onDelete={() => setDeletingBoard(board)}
+              onEdit={canUpdateBoard ? () => setEditingBoard(board) : undefined}
+              onDelete={canDeleteBoard ? () => setDeletingBoard(board) : undefined}
               moveTargets={boards
                 .filter((target) => target.id !== board.id)
                 .map((target) => ({ id: target.id, name: target.name }))}

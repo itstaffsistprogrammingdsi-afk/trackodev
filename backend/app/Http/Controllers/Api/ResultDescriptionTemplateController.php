@@ -24,9 +24,9 @@ class ResultDescriptionTemplateController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->can('result_template.create') || $user->managesDivision() || $user->isSuperAdmin(),
+            $user->can('result_template.create'),
             403,
-            'Hanya admin dan super admin yang dapat membuat template result description.'
+            'Hanya pengguna dengan akses template deskripsi hasil yang dapat membuat template.'
         );
 
         $validated = $request->validate([

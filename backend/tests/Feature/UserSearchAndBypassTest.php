@@ -99,15 +99,15 @@ class UserSearchAndBypassTest extends TestCase
         ]);
     }
 
-    public function test_admin_still_cannot_bypass_into_privileged_account(): void
+    public function test_manager_cannot_bypass_into_privileged_account(): void
     {
-        $admin = User::factory()->create(['name' => 'Admin']);
-        $admin->assignRole(User::ROLE_ADMIN);
+        $manager = User::factory()->create(['name' => 'Manager']);
+        $manager->assignRole(User::ROLE_MANAGER);
 
         $otherAdmin = User::factory()->create(['name' => 'Other Admin']);
         $otherAdmin->assignRole(User::ROLE_ADMIN);
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($manager);
 
         $this->postJson("/api/auth/bypass/{$otherAdmin->id}")->assertForbidden();
     }

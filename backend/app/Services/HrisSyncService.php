@@ -190,6 +190,9 @@ class HrisSyncService
                 && !                 $user->hasAnyRole([
                     User::ROLE_ADMIN,
                     User::ROLE_MANAGER,
+                    User::ROLE_SPV,
+                    User::ROLE_KOORDINATOR,
+                    User::ROLE_HRD,
                     User::ROLE_SUPER_ADMIN,
                 ])
             ) {

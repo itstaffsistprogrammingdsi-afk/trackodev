@@ -341,7 +341,7 @@ class ReportController extends Controller
             return $logs;
         }
 
-        if (! $viewer->managesDivision()) {
+        if (! $viewer->hasDivisionScope()) {
             return $logs->filter(fn ($log) => false)->values();
         }
 
@@ -455,7 +455,7 @@ class ReportController extends Controller
             return;
         }
 
-        $allowed = $viewer->managesDivision()
+        $allowed = $viewer->hasDivisionScope()
             && $target->divisions()
                 ->whereIn('divisions.id', $viewer->divisions()->pluck('divisions.id'))
                 ->exists();
@@ -1080,8 +1080,8 @@ private function restrictDivisionVisibility($query, Request $request): void
         return;
     }
 
-    // Admin/manager hanya boleh melihat user dalam divisinya.
-    if ($currentUser->managesDivision()) {
+    // Role ber-scope divisi hanya boleh melihat user dalam divisinya.
+    if ($currentUser->hasDivisionScope()) {
         $divisionIds = $currentUser->divisions()
             ->pluck('divisions.id');
 

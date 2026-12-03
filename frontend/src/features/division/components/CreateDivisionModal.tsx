@@ -36,7 +36,9 @@ export default function CreateDivisionModal({ open, onClose }: Props) {
   if (!open) return null;
 
   const adminUsers = adminCandidates.filter((user) =>
-    user.roles?.some((role) => role.toLowerCase() === "admin"),
+    user.roles?.some((role) =>
+      ["manager", "spv", "admin", "koordinator"].includes(role.toLowerCase()),
+    ),
   );
 
   const availableMembers = users.filter(

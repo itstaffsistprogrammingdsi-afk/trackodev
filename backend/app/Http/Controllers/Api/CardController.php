@@ -920,7 +920,7 @@ class CardController extends Controller
     {
         if (
             $user->isSuperAdmin()
-            || $user->managesDivision()
+            || $user->hasDivisionScope()
             || (string) $card->created_by === (string) $user->id
         ) {
             return true;

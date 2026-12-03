@@ -14,9 +14,9 @@ import PageHeader from "@/components/layout/PageHeader";
 
 export default function MyWorkPage() {
   const { t } = useLanguage();
-  const { can, hasRole, managesDivision } = useAuth();
+  const { can, hasRole, hasDivisionScope } = useAuth();
   const canViewRanking =
-    (hasRole("super_admin") || managesDivision() || can("division.view_all"))
+    (hasRole("super_admin") || hasDivisionScope() || can("division.view_all"))
     && can("my_work.ranking.view");
   const {
     loading,

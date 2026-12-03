@@ -182,7 +182,7 @@ class AuthController extends Controller
         abort_unless(
             $adminUser->managesDivision() || $adminUser->isSuperAdmin(),
             403,
-            'Hanya Admin, Manager, dan Super Admin yang dapat melakukan bypass.'
+            'Hanya Manager, SPV, dan Super Admin yang dapat melakukan bypass.'
         );
 
         if ($adminUser->id === $user->id) {
@@ -190,10 +190,11 @@ class AuthController extends Controller
         }
 
         // Akun dengan hak istimewa hanya boleh di-bypass oleh Super Admin.
-        // Admin/manager tetap dilarang menargetkan akun istimewa lain.
+        // Manager/SPV tetap dilarang menargetkan akun istimewa lain,
+        // termasuk Admin dan Koordinator.
         abort_if(
             ! $adminUser->isSuperAdmin()
-                && ($user->managesDivision() || $user->isSuperAdmin()),
+                && $user->isPrivilegedAccount(),
             403,
             'Akun dengan hak istimewa tidak dapat menjadi target bypass.'
         );

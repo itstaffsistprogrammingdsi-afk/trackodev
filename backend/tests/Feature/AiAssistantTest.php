@@ -84,7 +84,7 @@ class AiAssistantTest extends TestCase
     {
         $this->seed(\Database\Seeders\PermissionSeeder::class);
         $admin = User::factory()->create();
-        $admin->assignRole(User::ROLE_ADMIN);
+        $admin->assignRole(User::ROLE_MANAGER);
         $division = Division::create(['name' => 'Operasional', 'slug' => 'operasional-'.str()->random(8)]);
         $division->users()->attach($admin->id, ['role' => 'admin']);
         Sanctum::actingAs($admin);
@@ -122,7 +122,7 @@ class AiAssistantTest extends TestCase
     {
         $this->seed(\Database\Seeders\PermissionSeeder::class);
         $admin = User::factory()->create();
-        $admin->assignRole(User::ROLE_ADMIN);
+        $admin->assignRole(User::ROLE_MANAGER);
         $division = Division::create(['name' => 'Information Technology', 'slug' => 'information-technology-'.str()->random(8)]);
         $division->users()->attach($admin->id, ['role' => 'admin']);
         Sanctum::actingAs($admin);
@@ -157,7 +157,7 @@ class AiAssistantTest extends TestCase
     {
         $this->seed(\Database\Seeders\PermissionSeeder::class);
         $admin = User::factory()->create();
-        $admin->assignRole(User::ROLE_ADMIN);
+        $admin->assignRole(User::ROLE_MANAGER);
         $division = Division::create(['name' => 'Information Technology', 'slug' => 'information-technology-'.str()->random(8)]);
         $division->users()->attach($admin->id, ['role' => 'admin']);
 

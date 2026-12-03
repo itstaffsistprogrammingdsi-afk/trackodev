@@ -224,8 +224,16 @@ class UserController extends Controller
                 'total_super_admin' => $superAdminRole?->users()->count()
                     ?? 0,
 
+                'total_manager' => $this->roleCount(User::ROLE_MANAGER),
+
+                'total_spv' => $this->roleCount(User::ROLE_SPV),
+
                 'total_admin' => $adminRole?->users()->count()
                     ?? 0,
+
+                'total_koordinator' => $this->roleCount(User::ROLE_KOORDINATOR),
+
+                'total_hrd' => $this->roleCount(User::ROLE_HRD),
 
                 'total_user' => $userRole?->users()->count()
                     ?? 0,
@@ -272,8 +280,10 @@ class UserController extends Controller
                 'required',
                 Rule::in([
                     User::ROLE_SUPER_ADMIN,
-                    User::ROLE_ADMIN,
                     User::ROLE_MANAGER,
+                    User::ROLE_SPV,
+                    User::ROLE_ADMIN,
+                    User::ROLE_KOORDINATOR,
                     User::ROLE_HRD,
                     User::ROLE_USER,
                 ]),
@@ -487,8 +497,10 @@ class UserController extends Controller
                 'sometimes',
                 Rule::in([
                     User::ROLE_SUPER_ADMIN,
-                    User::ROLE_ADMIN,
                     User::ROLE_MANAGER,
+                    User::ROLE_SPV,
+                    User::ROLE_ADMIN,
+                    User::ROLE_KOORDINATOR,
                     User::ROLE_HRD,
                     User::ROLE_USER,
                 ]),
@@ -697,6 +709,15 @@ class UserController extends Controller
             ->count();
     }
 
+    private function roleCount(string $role): int
+    {
+        return User::query()
+            ->whereHas('roles', fn ($query) => $query
+                ->where('roles.name', $role)
+                ->where('roles.guard_name', 'web'))
+            ->count();
+    }
+
     public function stats(Request $request): JsonResponse
     {
         $this->authorizeUserManagement($request);
@@ -704,10 +725,13 @@ class UserController extends Controller
         return response()->json([
             'data' => [
                 'total_users' => User::count(),
-                'total_super_admin' => User::query()->whereHas('roles', fn ($query) => $query->where('roles.name', User::ROLE_SUPER_ADMIN))->count(),
-                'total_admin' => User::query()->whereHas('roles', fn ($query) => $query->where('roles.name', User::ROLE_ADMIN))->count(),
-                'total_hrd' => User::query()->whereHas('roles', fn ($query) => $query->where('roles.name', User::ROLE_HRD))->count(),
-                'total_user' => User::query()->whereHas('roles', fn ($query) => $query->where('roles.name', User::ROLE_USER))->count(),
+                'total_super_admin' => $this->roleCount(User::ROLE_SUPER_ADMIN),
+                'total_manager' => $this->roleCount(User::ROLE_MANAGER),
+                'total_spv' => $this->roleCount(User::ROLE_SPV),
+                'total_admin' => $this->roleCount(User::ROLE_ADMIN),
+                'total_koordinator' => $this->roleCount(User::ROLE_KOORDINATOR),
+                'total_hrd' => $this->roleCount(User::ROLE_HRD),
+                'total_user' => $this->roleCount(User::ROLE_USER),
             ],
         ]);
     }
@@ -871,11 +895,15 @@ class UserController extends Controller
                 'avatar' => $candidate->avatar ? asset('storage/'.$candidate->avatar) : null,
                 'roles' => $candidate->getRoleNames()->values(),
                 'division_names' => $candidate->divisions->pluck('name')->values(),
-                'collaborator_label' => $candidate->isSuperAdmin()
-                    ? 'Super Admin'
-                    : ($candidate->isManager()
-                        ? 'Manager Divisi'
-                        : ($candidate->isAdmin() ? 'Admin Divisi' : 'Member')),
+                'collaborator_label' => match (true) {
+                    $candidate->isSuperAdmin() => 'Super Admin',
+                    $candidate->isManager() => 'Manager Divisi',
+                    $candidate->isSpv() => 'SPV Divisi',
+                    $candidate->isAdmin() => 'Admin Divisi',
+                    $candidate->isKoordinator() => 'Koordinator Divisi',
+                    $candidate->isHrd() => 'HRD',
+                    default => 'Member',
+                },
             ]),
         ]);
     }

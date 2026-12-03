@@ -133,7 +133,7 @@ export default function DivisionMemberMentionInput({
           const filteredCandidates = role === "admin"
             ? candidates.filter((user) =>
                 user.roles?.some((candidateRole) =>
-                  ["admin", "manager", "super_admin"].includes(candidateRole.toLowerCase())
+                  ["super_admin", "manager", "spv", "admin", "koordinator"].includes(candidateRole.toLowerCase())
                 )
               )
             : candidates;

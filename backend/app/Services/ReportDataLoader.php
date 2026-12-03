@@ -46,7 +46,7 @@ class ReportDataLoader
         $query = $this->cardQueryForTargets($targetIds, $request);
         $viewer = $request->user();
 
-        if ($viewer && $viewer->managesDivision() && ! $viewer->canViewAllDivisions()) {
+        if ($viewer && $viewer->hasDivisionScope() && ! $viewer->canViewAllDivisions()) {
             $this->scope->restrictCardQueryToViewerDivisions($query, $viewer);
         }
 
@@ -169,7 +169,7 @@ class ReportDataLoader
             $userNumber = 0;
             $hasCardFilters = $this->scope->hasCardFilters($request);
             $viewer = $request->user();
-            $viewerCampaignIds = $viewer?->managesDivision() && ! $viewer->canViewAllDivisions()
+            $viewerCampaignIds = $viewer?->hasDivisionScope() && ! $viewer->canViewAllDivisions()
                 ? $viewer->accessibleCampaigns()->pluck('campaigns.id')->map(fn ($id) => (string) $id)->all()
                 : null;
 
@@ -228,7 +228,7 @@ class ReportDataLoader
                 // Global reader: seluruh user non-Super Admin terlihat.
             } elseif ($viewer?->isUser()) {
                 $query->whereKey($viewer->id);
-            } elseif ($viewer?->managesDivision()) {
+            } elseif ($viewer?->hasDivisionScope()) {
                 $divisionIds = $viewer->divisions()->pluck('divisions.id');
                 $query->whereHas('divisions', fn (Builder $divisionQuery) => $divisionQuery->whereIn('divisions.id', $divisionIds));
             } else {
@@ -284,7 +284,7 @@ class ReportDataLoader
         $targetIds = $users->pluck('id')->map(fn ($id) => (string) $id)->values();
         $cards = $this->cardQueryForTargets($targetIds, $request)->get();
         $viewer = $request->user();
-        $viewerCampaignIds = $viewer?->managesDivision()
+        $viewerCampaignIds = $viewer?->hasDivisionScope()
             ? $viewer->accessibleCampaigns()->pluck('campaigns.id')->map(fn ($id) => (string) $id)->all()
             : null;
 

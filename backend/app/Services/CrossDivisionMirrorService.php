@@ -137,8 +137,7 @@ class CrossDivisionMirrorService
             return false;
         }
 
-        $isDivisionAdmin = $viewer->managesDivision()
-            || $viewer->divisions()->wherePivot('role', 'admin')->exists();
+        $isDivisionAdmin = $viewer->hasDivisionScope();
 
         if ($isDivisionAdmin) {
             return true;
@@ -161,8 +160,7 @@ class CrossDivisionMirrorService
         $viewerId = (string) $viewer->id;
         $ownDivisionIds = $viewer->divisions()->pluck('divisions.id')->map(fn ($id) => (string) $id)->all();
 
-        $isDivisionAdmin = $viewer->managesDivision()
-            || $viewer->divisions()->wherePivot('role', 'admin')->exists();
+        $isDivisionAdmin = $viewer->hasDivisionScope();
         $hasMirrorView = $viewer->can('card.mirror.view');
 
         $query->where(function ($visibilityQuery) use (

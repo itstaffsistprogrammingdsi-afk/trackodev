@@ -21,6 +21,10 @@ class BrandController extends Controller
         $query = Brand::query()
             ->withCount('cards')
             ->orderByRaw('LOWER(name)')
+            // Nama dengan huruf besar tampil lebih dulu saat dua brand hanya
+            // berbeda kapitalisasi (mis. "Beta" sebelum "beta") agar urutan
+            // konsisten di PostgreSQL, MySQL, maupun SQLite.
+            ->orderByRaw('CASE WHEN name = LOWER(name) THEN 1 ELSE 0 END')
             ->orderBy('name')
             ->orderBy('id');
         $campaignId = $request->query('campaign_id');

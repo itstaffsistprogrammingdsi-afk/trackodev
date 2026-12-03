@@ -60,7 +60,7 @@ class CampaignPolicy
      */
     public function update(User $user, Campaign $campaign): bool
     {
-        if ($user->managesDivision()) {
+        if ($user->hasDivisionScope()) {
             return $user->divisions()
                 ->where('divisions.id', $campaign->workspace->division_id)
                 ->exists();
@@ -70,11 +70,12 @@ class CampaignPolicy
     }
 
     /**
-     * Delete campaign — aturan sama dengan update().
+     * Delete campaign — aturan scope sama dengan update(); permission
+     * `campaign.delete` tetap menjadi gerbang utama di route.
      */
     public function delete(User $user, Campaign $campaign): bool
     {
-        if ($user->managesDivision()) {
+        if ($user->hasDivisionScope()) {
             return $user->divisions()
                 ->where('divisions.id', $campaign->workspace->division_id)
                 ->exists();

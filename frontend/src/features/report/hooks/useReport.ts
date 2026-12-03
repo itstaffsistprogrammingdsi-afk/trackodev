@@ -620,8 +620,10 @@ const handleLeaveImpersonation = async () => {
     setTimeout(() => {
       if (
         role === "super_admin" ||
-        role === "admin" ||
         role === "manager" ||
+        role === "spv" ||
+        role === "admin" ||
+        role === "koordinator" ||
         role === "hrd"
       ) {
         window.location.assign("/dashboard");

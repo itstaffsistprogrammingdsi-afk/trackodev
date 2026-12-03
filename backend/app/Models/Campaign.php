@@ -87,7 +87,7 @@ public function canBeAccessedBy(
         return true;
     }
 
-    if ($user->managesDivision()) {
+    if ($user->hasDivisionScope()) {
         return $user->divisions()
             ->where(
                 'divisions.id',
@@ -129,7 +129,7 @@ public function scopeAccessibleBy(Builder $query, User $user): Builder
                 );
             });
 
-        if (! $user->managesDivision()) {
+        if (! $user->hasDivisionScope()) {
             return;
         }
 

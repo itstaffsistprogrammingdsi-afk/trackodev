@@ -1,6 +1,13 @@
 import type { User } from "./auth.service";
 
-const PRIVILEGED_ROLES = ["super_admin", "admin", "manager", "hrd"];
+const PRIVILEGED_ROLES = [
+  "super_admin",
+  "manager",
+  "spv",
+  "admin",
+  "koordinator",
+  "hrd",
+];
 
 export function roleDestination(user: Pick<User, "roles"> | null): string {
   const roles = user?.roles ?? [];

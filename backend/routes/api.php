@@ -358,9 +358,9 @@ Route::prefix('mcp/v1')
                 Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy'])
                     ->middleware('permission:campaign.delete')->name('mcp.campaigns.destroy');
                 Route::post('/campaigns/{campaign}/members', [CampaignController::class, 'addMember'])
-                    ->middleware('permission:campaign.member.add|campaign.update')->name('mcp.campaigns.members.store');
+                    ->middleware('permission:campaign.member.add')->name('mcp.campaigns.members.store');
                 Route::delete('/campaigns/{campaign}/members/{user}', [CampaignController::class, 'removeMember'])
-                    ->middleware('permission:campaign.member.remove|campaign.update')->name('mcp.campaigns.members.destroy');
+                    ->middleware('permission:campaign.member.remove')->name('mcp.campaigns.members.destroy');
 
                 Route::post('/campaigns/{campaign}/boards', [BoardController::class, 'store'])
                     ->middleware('permission:board.create|campaign.create')->name('mcp.boards.store');
@@ -491,7 +491,7 @@ Route::prefix('mcp/v1')
                 Route::put('/form-fields/{field}', [FormFieldController::class, 'update'])
                     ->middleware('permission:form.field.update|form.update')->name('mcp.form-fields.update');
                 Route::delete('/form-fields/{field}', [FormFieldController::class, 'destroy'])
-                    ->middleware('permission:form.field.delete|form.update|form.create')->name('mcp.form-fields.destroy');
+                    ->middleware('permission:form.field.delete')->name('mcp.form-fields.destroy');
                 Route::post('/forms/{form}/submissions', [FormSubmissionController::class, 'store'])
                     ->middleware('permission:form.submission.create|form.view')->name('mcp.form-submissions.store');
                 Route::patch('/form-submissions/{submission}/forward', [FormSubmissionController::class, 'forwardToCard'])
@@ -499,7 +499,7 @@ Route::prefix('mcp/v1')
                 Route::post('/form-submissions/{submission}/assign', [AssignmentController::class, 'assign'])
                     ->middleware('permission:form.submission.assign')->name('mcp.form-submissions.assign');
                 Route::post('/result-description-templates', [ResultDescriptionTemplateController::class, 'store'])
-                    ->middleware('role_or_permission:admin|super_admin|result_template.create|task.update')
+                    ->middleware('permission:result_template.create')
                     ->name('mcp.result-templates.store');
                 Route::post('/reports/attachments/{attachment}/qc', [ReportController::class, 'submitAttachmentQc'])
                     ->middleware('permission:report.qc')->name('mcp.reports.attachments.qc');
@@ -809,12 +809,12 @@ Route::middleware([
     Route::post(
         'campaigns/{campaign}/members',
         [CampaignController::class, 'addMember']
-    )->middleware('permission:campaign.member.add|campaign.update');
+    )->middleware('permission:campaign.member.add');
 
     Route::delete(
         'campaigns/{campaign}/members/{user}',
         [CampaignController::class, 'removeMember']
-    )->middleware('permission:campaign.member.remove|campaign.update');
+    )->middleware('permission:campaign.member.remove');
 
     Route::get(
         'campaigns/{campaign}/gantt',
@@ -1046,7 +1046,7 @@ Route::middleware([
     Route::post(
         'result-description-templates',
         [ResultDescriptionTemplateController::class, 'store']
-    )->middleware('role_or_permission:admin|super_admin|result_template.create|task.update');
+    )->middleware('permission:result_template.create');
 
     Route::get(
         'cards/{card}/attachments',
@@ -1307,7 +1307,7 @@ Route::middleware([
     Route::delete(
         'form-fields/{field}',
         [FormFieldController::class, 'destroy']
-    )->middleware('permission:form.field.delete|form.update|form.create');
+    )->middleware('permission:form.field.delete');
 
     // ========================================
     // FORM SUBMISSIONS

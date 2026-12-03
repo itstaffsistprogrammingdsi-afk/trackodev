@@ -176,12 +176,13 @@ class CollaborationHierarchyTest extends TestCase
             ->assertJsonFragment(['id' => $dkvStaff->id]);
     }
 
-    public function test_admin_can_create_campaign_with_any_member_of_target_division(): void
+    public function test_manager_can_create_campaign_with_any_member_of_target_division(): void
     {
-        [, $dkvLeader, $dkvStaff, , $dkvDivision] = $this->createCollaborationUsers();
+        [, , $dkvStaff, , $dkvDivision] = $this->createCollaborationUsers();
         $workspace = $dkvDivision->workspaces()->create(['name' => 'Campaign untuk Staff']);
+        $dkvManager = $this->managerInDivision($dkvDivision, 'Manager DKV');
 
-        Sanctum::actingAs($dkvLeader);
+        Sanctum::actingAs($dkvManager);
 
         $response = $this->postJson("/api/workspaces/{$workspace->id}/campaigns", [
             'name' => 'Campaign Staff DKV',
@@ -195,12 +196,13 @@ class CollaborationHierarchyTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_add_member_from_another_division_to_campaign(): void
+    public function test_manager_can_add_member_from_another_division_to_campaign(): void
     {
-        [$itStaff, $dkvLeader, , $itDivision, $dkvDivision] = $this->createCollaborationUsers();
+        [$itStaff, , , , $dkvDivision] = $this->createCollaborationUsers();
         $workspace = $dkvDivision->workspaces()->create(['name' => 'Campaign Lintas Division']);
+        $dkvManager = $this->managerInDivision($dkvDivision, 'Manager DKV');
 
-        Sanctum::actingAs($dkvLeader);
+        Sanctum::actingAs($dkvManager);
 
         $this->postJson("/api/workspaces/{$workspace->id}/campaigns", [
             'name' => 'Campaign Lintas Division',
@@ -217,13 +219,14 @@ class CollaborationHierarchyTest extends TestCase
 
     public function test_cross_division_campaign_invite_notifies_source_division_admin(): void
     {
-        [$itStaff, $dkvLeader, , $itDivision, $dkvDivision] = $this->createCollaborationUsers();
+        [$itStaff, , , $itDivision, $dkvDivision] = $this->createCollaborationUsers();
         $itAdmin = User::factory()->create(['name' => 'Admin IT']);
         $itAdmin->assignRole(User::ROLE_ADMIN);
         $itDivision->users()->attach($itAdmin->id, ['role' => 'admin']);
         $workspace = $dkvDivision->workspaces()->create(['name' => 'Campaign Lintas Division']);
+        $dkvManager = $this->managerInDivision($dkvDivision, 'Manager DKV');
 
-        Sanctum::actingAs($dkvLeader);
+        Sanctum::actingAs($dkvManager);
 
         $campaignId = $this->postJson("/api/workspaces/{$workspace->id}/campaigns", [
             'name' => 'Campaign Kolaborasi',
@@ -354,6 +357,15 @@ class CollaborationHierarchyTest extends TestCase
         $dkvDivision->users()->attach($dkvStaff->id, ['role' => 'member']);
 
         return [$itStaff, $dkvLeader, $dkvStaff, $itDivision, $dkvDivision];
+    }
+
+    private function managerInDivision(Division $division, string $name): User
+    {
+        $manager = User::factory()->create(['name' => $name]);
+        $manager->assignRole(User::ROLE_MANAGER);
+        $division->users()->attach($manager->id, ['role' => 'member']);
+
+        return $manager;
     }
 
     private function createDivision(string $name): Division

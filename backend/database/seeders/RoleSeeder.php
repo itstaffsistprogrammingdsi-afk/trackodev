@@ -26,6 +26,16 @@ class RoleSeeder extends Seeder
         ]);
 
         Role::firstOrCreate([
+            'name' => 'spv',
+            'guard_name' => 'web',
+        ]);
+
+        Role::firstOrCreate([
+            'name' => 'koordinator',
+            'guard_name' => 'web',
+        ]);
+
+        Role::firstOrCreate([
             'name' => 'hrd',
             'guard_name' => 'web',
         ]);

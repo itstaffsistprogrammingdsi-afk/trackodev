@@ -1,6 +1,10 @@
 export type RoleType =
   | 'super_admin'
+  | 'manager'
+  | 'spv'
   | 'admin'
+  | 'koordinator'
+  | 'hrd'
   | 'user'
 
 type UserLike = {
@@ -24,7 +28,11 @@ export const getUserRole = (
     user.role &&
     [
       'super_admin',
+      'manager',
+      'spv',
       'admin',
+      'koordinator',
+      'hrd',
       'user'
     ].includes(user.role)
   ) {
@@ -42,7 +50,11 @@ export const getUserRole = (
     if (
       [
         'super_admin',
+        'manager',
+        'spv',
         'admin',
+        'koordinator',
+        'hrd',
         'user'
       ].includes(role)
     ) {
