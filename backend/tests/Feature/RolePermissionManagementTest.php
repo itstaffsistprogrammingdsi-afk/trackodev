@@ -216,6 +216,12 @@ class RolePermissionManagementTest extends TestCase
         $this->assertTrue($superAdmin->hasAllPermissions($allPermissions));
     }
 
+    public function test_user_mention_and_bypass_do_not_require_user_view(): void
+    {
+        $this->assertSame([], PermissionCatalog::dependenciesFor('user.mention'));
+        $this->assertSame([], PermissionCatalog::dependenciesFor('user.bypass'));
+    }
+
     private function superAdmin(): User
     {
         $user = User::factory()->create();

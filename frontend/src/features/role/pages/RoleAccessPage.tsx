@@ -11,6 +11,20 @@ import RoleList from "../components/RoleList";
 import { useRoleAccess, useUpdateRolePermissions } from "../hooks/useRoles";
 import type { RoleSummary } from "../types";
 
+function addDependencies(
+  target: Set<string>,
+  name: string,
+  dependencies: Record<string, string[]>,
+  seen = new Set<string>(),
+) {
+  if (seen.has(name)) return;
+  seen.add(name);
+  target.add(name);
+  for (const dependency of dependencies[name] ?? []) {
+    addDependencies(target, dependency, dependencies, seen);
+  }
+}
+
 export default function RoleAccessPage() {
   const { t } = useLanguage();
   const { data, isLoading, isError, refetch } = useRoleAccess();
@@ -35,11 +49,14 @@ export default function RoleAccessPage() {
   }, [data, selectedRoleId]);
 
   useEffect(() => {
-    if (!selectedRole) return;
-    const next = new Set(selectedRole.permissions);
+    if (!selectedRole || !data) return;
+    const next = new Set<string>();
+    for (const permission of selectedRole.permissions) {
+      addDependencies(next, permission, data.dependencies);
+    }
     setSelected(next);
     setBaseline(new Set(next));
-  }, [selectedRole]);
+  }, [selectedRole, data]);
 
   const isDirty = useMemo(() => {
     if (selected.size !== baseline.size) return true;
@@ -65,12 +82,7 @@ export default function RoleAccessPage() {
     name: string,
     seen = new Set<string>(),
   ) => {
-    if (seen.has(name)) return;
-    seen.add(name);
-    next.add(name);
-    for (const dependency of data?.dependencies[name] ?? []) {
-      addWithDependencies(next, dependency, seen);
-    }
+    addDependencies(next, name, data?.dependencies ?? {}, seen);
   };
 
   const removeWithDependents = (

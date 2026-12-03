@@ -1,5 +1,6 @@
 import { Navigate } from "react-router";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 
 /* -------------------------------------------------------------------------- */
 /*                                 ROLE ROUTE                                  */
@@ -25,10 +26,17 @@ export default function RoleRoute({
   children,
 }: RoleRouteProps) {
   const auth = useAuth();
+  const { t } = useLanguage();
 
-  // try/catch + default false: kalau hasRole() belum siap (mis. permission
-  // masih di-fetch) atau errornya tak terduga, jangan sampai malah
-  // meloloskan akses -- fallback-nya aman (redirect), bukan tampil.
+  // Tunggu getMe selesai. Tanpa ini, RoleRoute melihat user kosong saat
+  // reload halaman dan langsung melempar Super Admin ke dashboard.
+  if (auth.loading) {
+    return <div>{t("Memuat...", "Loading...")}</div>;
+  }
+
+  // try/catch + default false: kalau hasRole() belum siap atau errornya tak
+  // terduga, jangan sampai malah meloloskan akses -- fallback-nya aman
+  // (redirect), bukan tampil.
   const hasRole = (() => {
     try {
       return typeof auth?.hasRole === "function"
