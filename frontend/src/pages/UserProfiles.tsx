@@ -589,6 +589,15 @@ export default function UserProfiles() {
             <Button
               variant="outline"
               size="sm"
+              startIcon={<Shield />}
+              onClick={() => navigate("/roles")}
+            >
+              {t("Role & akses", "Roles & access")}
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               startIcon={<LogOut />}
               onClick={handleLogout}
             >
