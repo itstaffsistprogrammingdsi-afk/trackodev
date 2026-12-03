@@ -299,7 +299,10 @@ final class PermissionCatalog
             default => [],
         };
 
-        return array_values(array_unique(array_merge($dependencies, $parentViews)));
+        return array_values(array_diff(
+            array_unique(array_merge($dependencies, $parentViews)),
+            [$permission],
+        ));
     }
 
     /**

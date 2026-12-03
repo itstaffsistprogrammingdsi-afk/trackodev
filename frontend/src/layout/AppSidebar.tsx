@@ -482,11 +482,15 @@ const AppSidebar: React.FC = () => {
 
   const location = useLocation();
   const auth = useAuth();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   const label = useCallback(
-    (name: string) => t(name, navEnglish[name] ?? name),
-    [t],
+    (name: string) => {
+      // Dibaca agar command palette ikut recompute saat bahasa berganti.
+      void language;
+      return t(name, navEnglish[name] ?? name);
+    },
+    [t, language],
   );
 
   const isSuperAdmin = useMemo(() => {

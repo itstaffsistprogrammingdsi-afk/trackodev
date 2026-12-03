@@ -354,4 +354,3 @@ Keputusan berikut diambil agar desain bisa langsung direncanakan tanpa pertanyaa
 3. **Dependency graph lengkap dikirim ke frontend.** `GET /api/roles` menyertakan `dependencies`; frontend melakukan cascade dua arah (centang dependency, cabut dependent) memakai peta yang sama dengan backend. Ini mencegah server menambah permission yang tidak terlihat di UI dan membuat hitungan perubahan akurat.
 
 4. **Log role disembunyikan dari feed aktivitas umum.** `DashboardController::activities` dan `ReportController::getUserActivityLogs` mengecualikan `entity_type = 'role'`. Detail permission hanya di `meta`, bukan di description.
-

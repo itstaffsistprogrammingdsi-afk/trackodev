@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AxiosError } from "axios";
 import { AlertCircle, KeyRound, RefreshCw } from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
@@ -32,10 +33,13 @@ export default function RoleAccessPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [baseline, setBaseline] = useState<Set<string>>(new Set());
+  const loadedRoleId = useRef<number | null>(null);
 
   const selectedRole =
     data?.roles.find((role) => role.id === selectedRoleId) ?? null;
   const readOnly = selectedRole?.is_locked ?? false;
+  const isSaving = updateRole.isPending;
+  const matrixReadOnly = readOnly || isSaving;
 
   useEffect(() => {
     if (!data?.roles.length) return;
@@ -50,12 +54,15 @@ export default function RoleAccessPage() {
 
   useEffect(() => {
     if (!selectedRole || !data) return;
+    if (loadedRoleId.current === selectedRole.id) return;
+
     const next = new Set<string>();
     for (const permission of selectedRole.permissions) {
       addDependencies(next, permission, data.dependencies);
     }
     setSelected(next);
     setBaseline(new Set(next));
+    loadedRoleId.current = selectedRole.id;
   }, [selectedRole, data]);
 
   const isDirty = useMemo(() => {
@@ -103,7 +110,7 @@ export default function RoleAccessPage() {
   };
 
   const togglePermission = (name: string, checked: boolean) => {
-    if (readOnly) return;
+    if (matrixReadOnly) return;
     const next = new Set(selected);
     if (checked) addWithDependencies(next, name);
     else removeWithDependents(next, name);
@@ -114,7 +121,7 @@ export default function RoleAccessPage() {
     module: PermissionCatalogModule,
     checked: boolean,
   ) => {
-    if (readOnly) return;
+    if (matrixReadOnly) return;
     const next = new Set(selected);
     for (const permission of module.permissions) {
       if (checked) addWithDependencies(next, permission.name);
@@ -124,7 +131,7 @@ export default function RoleAccessPage() {
   };
 
   const selectAll = () => {
-    if (readOnly || !data) return;
+    if (matrixReadOnly || !data) return;
     const next = new Set<string>();
     for (const module of data.permission_catalog) {
       for (const permission of module.permissions) {
@@ -135,12 +142,13 @@ export default function RoleAccessPage() {
   };
 
   const clearAll = () => {
-    if (readOnly) return;
+    if (matrixReadOnly) return;
     setSelected(new Set());
   };
 
   const handleSelectRole = async (role: RoleSummary) => {
     if (role.id === selectedRoleId) return;
+    if (isSaving) return;
     if (isDirty) {
       const confirmed = await confirmDialog({
         title: t("Batalkan perubahan?", "Discard changes?"),
@@ -158,18 +166,28 @@ export default function RoleAccessPage() {
   };
 
   const save = async () => {
-    if (!selectedRole || readOnly || !isDirty || selected.size === 0) return;
+    if (!selectedRole || readOnly || isSaving || !isDirty || selected.size === 0) {
+      return;
+    }
 
     try {
-      await updateRole.mutateAsync({
+      const updated = await updateRole.mutateAsync({
         roleId: selectedRole.id,
         permissions: [...selected].sort(),
       });
-      setBaseline(new Set(selected));
+      const next = new Set(updated.permissions);
+      setSelected(next);
+      setBaseline(new Set(next));
+      loadedRoleId.current = updated.id;
       toast.success(t("Akses role disimpan.", "Role access saved."));
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof AxiosError
+          ? (error.response?.data as { message?: string } | undefined)?.message
+          : undefined;
       toast.error(
-        t("Gagal menyimpan akses role.", "Failed to save role access."),
+        message ??
+          t("Gagal menyimpan akses role.", "Failed to save role access."),
       );
     }
   };
@@ -252,14 +270,16 @@ export default function RoleAccessPage() {
                 <button
                   type="button"
                   onClick={selectAll}
-                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg"
+                  disabled={isSaving}
+                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("Pilih semua", "Select all")}
                 </button>
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg"
+                  disabled={isSaving}
+                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("Kosongkan", "Clear")}
                 </button>
@@ -279,7 +299,7 @@ export default function RoleAccessPage() {
           <PermissionMatrix
             modules={data.permission_catalog}
             selected={selected}
-            readOnly={readOnly}
+            readOnly={matrixReadOnly}
             onToggle={togglePermission}
             onToggleModule={toggleModule}
           />
@@ -310,7 +330,7 @@ export default function RoleAccessPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(new Set(baseline))}
-                    disabled={!isDirty}
+                    disabled={!isDirty || isSaving}
                     className="h-9 rounded-control border border-line bg-surface px-3 text-sm font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {t("Batal", "Reset")}
@@ -318,12 +338,10 @@ export default function RoleAccessPage() {
                   <button
                     type="button"
                     onClick={() => void save()}
-                    disabled={
-                      !isDirty || selected.size === 0 || updateRole.isPending
-                    }
+                    disabled={!isDirty || selected.size === 0 || isSaving}
                     className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3.5 text-sm font-medium text-accent-fg hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {updateRole.isPending
+                    {isSaving
                       ? t("Menyimpan...", "Saving...")
                       : t("Simpan", "Save")}
                   </button>

@@ -220,6 +220,69 @@ class RolePermissionManagementTest extends TestCase
     {
         $this->assertSame([], PermissionCatalog::dependenciesFor('user.mention'));
         $this->assertSame([], PermissionCatalog::dependenciesFor('user.bypass'));
+        $this->assertSame([], PermissionCatalog::dependenciesFor('campaign.view'));
+    }
+
+    public function test_non_super_admin_cannot_update_role(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        $user = User::factory()->create();
+        $user->assignRole(User::ROLE_USER);
+
+        Sanctum::actingAs($user);
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['workspace.view'],
+        ])->assertForbidden();
+
+        $this->assertTrue($role->fresh()->hasPermissionTo('workspace.update'));
+    }
+
+    public function test_user_with_updated_role_gets_new_permission(): void
+    {
+        $role = Role::findByName('manager', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('manager');
+
+        Sanctum::actingAs($this->superAdmin());
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['workspace.view', 'workspace.update'],
+        ])->assertOk();
+
+        $this->assertTrue($user->fresh()->can('workspace.update'));
+        $this->assertTrue($user->fresh()->hasPermissionTo('workspace.view'));
+    }
+
+    public function test_dependency_map_only_contains_existing_permissions_and_no_self_reference(): void
+    {
+        Permission::firstOrCreate(['name' => 'custom.export', 'guard_name' => 'web']);
+        Sanctum::actingAs($this->superAdmin());
+
+        $response = $this->getJson('/api/roles')->assertOk();
+        $dependencies = $response->json('data.dependencies');
+
+        $this->assertArrayHasKey('custom.export', $dependencies);
+        $this->assertNotContains('custom.view', $dependencies['custom.export']);
+        $this->assertSame([], $dependencies['campaign.view']);
+
+        $role = Role::findByName('manager', 'web');
+
+        $this->putJson("/api/roles/{$role->id}", [
+            'permissions' => ['custom.export'],
+        ])->assertOk();
+    }
+
+    public function test_super_admin_payload_contains_all_permissions(): void
+    {
+        Sanctum::actingAs($this->superAdmin());
+
+        $response = $this->getJson('/api/roles')->assertOk();
+
+        $this->assertCount(
+            $response->json('data.total_permissions'),
+            $response->json('data.roles.0.permissions'),
+        );
     }
 
     private function superAdmin(): User

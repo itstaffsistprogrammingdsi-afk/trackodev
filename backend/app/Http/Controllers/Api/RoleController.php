@@ -46,7 +46,7 @@ class RoleController extends Controller
 
         return response()->json([
             'data' => [
-                'roles' => $roles->map(fn (Role $role) => $this->rolePayload($role))->all(),
+                'roles' => $roles->map(fn (Role $role) => $this->rolePayload($role, $permissions->all()))->all(),
                 'permission_catalog' => PermissionCatalog::metadataFor($permissions),
                 'dependencies' => $this->dependencyMap($permissions),
                 'total_permissions' => $permissions->count(),
@@ -57,6 +57,8 @@ class RoleController extends Controller
     public function update(Request $request, Role $role): JsonResponse
     {
         $this->authorizeSuperAdmin($request);
+
+        abort_unless($role->guard_name === 'web', 404);
 
         abort_if(
             $role->name === 'super_admin',
@@ -106,7 +108,7 @@ class RoleController extends Controller
 
         return response()->json([
             'message' => 'Akses role berhasil diperbarui.',
-            'data' => $this->rolePayload($role),
+            'data' => $this->rolePayload($role, $available),
         ]);
     }
 
@@ -120,7 +122,11 @@ class RoleController extends Controller
             $permission = array_shift($queue);
 
             foreach (PermissionCatalog::dependenciesFor($permission) as $dependency) {
-                if (isset($availableLookup[$dependency]) && ! $normalized->contains($dependency)) {
+                if (
+                    $dependency !== $permission
+                    && isset($availableLookup[$dependency])
+                    && ! $normalized->contains($dependency)
+                ) {
                     $normalized->push($dependency);
                     $queue[] = $dependency;
                 }
@@ -130,9 +136,15 @@ class RoleController extends Controller
         return $normalized->sort()->values();
     }
 
-    private function rolePayload(Role $role): array
+    private function rolePayload(Role $role, array $available = []): array
     {
         $metadata = RoleCatalog::for($role->name);
+
+        $permissions = $role->name === 'super_admin' && $available !== []
+            ? collect($available)
+            : $role->permissions->pluck('name');
+
+        $permissions = $permissions->sort()->values();
 
         return [
             'id' => $role->id,
@@ -142,17 +154,21 @@ class RoleController extends Controller
             'is_super_admin' => $role->name === 'super_admin',
             'is_locked' => $role->name === 'super_admin',
             'user_count' => $role->users_count ?? 0,
-            'permission_count' => $role->permissions->count(),
-            'permissions' => $role->permissions->pluck('name')->sort()->values()->all(),
+            'permission_count' => $permissions->count(),
+            'permissions' => $permissions->all(),
         ];
     }
 
     private function dependencyMap(iterable $permissions): array
     {
+        $available = collect($permissions)->flip();
         $map = [];
 
         foreach ($permissions as $permission) {
-            $map[$permission] = PermissionCatalog::dependenciesFor($permission);
+            $map[$permission] = collect(PermissionCatalog::dependenciesFor($permission))
+                ->filter(fn (string $dependency) => $dependency !== $permission && $available->has($dependency))
+                ->values()
+                ->all();
         }
 
         return $map;

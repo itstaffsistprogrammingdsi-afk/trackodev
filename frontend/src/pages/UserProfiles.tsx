@@ -586,14 +586,16 @@ export default function UserProfiles() {
               </span>
             ) : null}
 
-            <Button
-              variant="outline"
-              size="sm"
-              startIcon={<Shield />}
-              onClick={() => navigate("/roles")}
-            >
-              {t("Role & akses", "Roles & access")}
-            </Button>
+            {authUser?.roles?.includes("super_admin") ? (
+              <Button
+                variant="outline"
+                size="sm"
+                startIcon={<Shield />}
+                onClick={() => navigate("/roles")}
+              >
+                {t("Role & akses", "Roles & access")}
+              </Button>
+            ) : null}
 
             <Button
               variant="outline"
