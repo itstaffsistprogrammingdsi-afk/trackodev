@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\PresenceController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ResultDescriptionTemplateController;
 use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VirtualOfficeController;
 // use App\Mail\CardAssignedMail;
@@ -623,6 +624,8 @@ Route::middleware([
     Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])
         ->middleware('permission:user.permissions.update|user.update');
     Route::put('users/{user}/password', [UserController::class, 'resetPassword']);
+
+    Route::get('roles', [RoleController::class, 'index']);
 
     Route::apiResource(
         'users',
