@@ -31,7 +31,6 @@ class PermissionSeeder extends Seeder
             'manager' => PermissionCatalog::managerPermissions(),
             'spv' => PermissionCatalog::spvPermissions(),
             'koordinator' => PermissionCatalog::coordinatorPermissions(),
-            'hrd' => PermissionCatalog::hrdPermissions(),
             'user' => PermissionCatalog::userPermissions(),
         ];
 

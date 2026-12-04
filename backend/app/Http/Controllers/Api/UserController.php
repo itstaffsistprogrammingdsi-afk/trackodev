@@ -233,8 +233,6 @@ class UserController extends Controller
 
                 'total_koordinator' => $this->roleCount(User::ROLE_KOORDINATOR),
 
-                'total_hrd' => $this->roleCount(User::ROLE_HRD),
-
                 'total_user' => $userRole?->users()->count()
                     ?? 0,
             ],
@@ -278,16 +276,9 @@ class UserController extends Controller
 
             'role' => [
                 'required',
-                Rule::in([
-                    User::ROLE_SUPER_ADMIN,
-                    User::ROLE_MANAGER,
-                    User::ROLE_SPV,
-                    User::ROLE_ADMIN,
-                    User::ROLE_KOORDINATOR,
-                    User::ROLE_HRD,
-                    User::ROLE_USER,
-                ]),
-                'exists:roles,name',
+                Rule::exists('roles', 'name')->where(
+                    fn ($query) => $query->where('guard_name', 'web')
+                ),
             ],
         ]);
 
@@ -495,16 +486,9 @@ class UserController extends Controller
 
             'role' => [
                 'sometimes',
-                Rule::in([
-                    User::ROLE_SUPER_ADMIN,
-                    User::ROLE_MANAGER,
-                    User::ROLE_SPV,
-                    User::ROLE_ADMIN,
-                    User::ROLE_KOORDINATOR,
-                    User::ROLE_HRD,
-                    User::ROLE_USER,
-                ]),
-                'exists:roles,name',
+                Rule::exists('roles', 'name')->where(
+                    fn ($query) => $query->where('guard_name', 'web')
+                ),
             ],
         ]);
 
@@ -730,7 +714,6 @@ class UserController extends Controller
                 'total_spv' => $this->roleCount(User::ROLE_SPV),
                 'total_admin' => $this->roleCount(User::ROLE_ADMIN),
                 'total_koordinator' => $this->roleCount(User::ROLE_KOORDINATOR),
-                'total_hrd' => $this->roleCount(User::ROLE_HRD),
                 'total_user' => $this->roleCount(User::ROLE_USER),
             ],
         ]);
@@ -901,7 +884,6 @@ class UserController extends Controller
                     $candidate->isSpv() => 'SPV Divisi',
                     $candidate->isAdmin() => 'Admin Divisi',
                     $candidate->isKoordinator() => 'Koordinator Divisi',
-                    $candidate->isHrd() => 'HRD',
                     default => 'Member',
                 },
             ]),

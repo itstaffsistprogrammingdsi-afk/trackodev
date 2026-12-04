@@ -6,7 +6,6 @@ const PRIVILEGED_ROLES = [
   "spv",
   "admin",
   "koordinator",
-  "hrd",
 ];
 
 export function roleDestination(user: Pick<User, "roles"> | null): string {

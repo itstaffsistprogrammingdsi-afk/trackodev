@@ -15,7 +15,7 @@ class VirtualOfficeController extends Controller
      *
      * Cakupan data mengikuti aturan role yang sudah dipakai di seluruh
      * aplikasi:
-     * - Super Admin dan pemegang `division.view_all` (HRD) melihat semua divisi.
+     * - Super Admin dan pemegang `division.view_all` melihat semua divisi.
      * - Role lain hanya melihat divisi tempat dirinya terdaftar, ditambah
      *   dirinya sendiri sebagai penanda bahwa sesi ini aktif.
      */
@@ -132,7 +132,6 @@ class VirtualOfficeController extends Controller
             $roles->contains(User::ROLE_SPV) => 'SPV Divisi',
             $roles->contains(User::ROLE_ADMIN) => 'Admin Divisi',
             $roles->contains(User::ROLE_KOORDINATOR) => 'Koordinator Divisi',
-            $roles->contains(User::ROLE_HRD) => 'HRD',
             $roles->contains(User::ROLE_USER) => 'Member',
             default => 'Anggota',
         };

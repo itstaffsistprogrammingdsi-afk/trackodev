@@ -1,7 +1,9 @@
 import { AxiosError } from "axios";
 import { assignMember, unassignMember } from "../api/card.api";
 import { alertIfMirrorConflict } from "../utils/mirrorConflict";
+import { trackCardSave } from "../state/cardSaveStatus";
 import { toast } from "@/lib/feedback";
+import { translate } from "@/i18n/translate";
 
 interface Props {
   cardId?: string;
@@ -28,7 +30,14 @@ export default function useCardMembers({
     if (!cardId) return;
 
     try {
-      const res = await assignMember(cardId, userId, targetCampaignId, createOpts);
+      const res = await trackCardSave(
+        cardId,
+        () => assignMember(cardId, userId, targetCampaignId, createOpts),
+        translate(
+          "Anggota card gagal disimpan.",
+          "Failed to save card members.",
+        ),
+      );
 
       // 🔥 refresh realtime
       await fetchDetail();
@@ -70,7 +79,14 @@ export default function useCardMembers({
     if (!cardId) return;
 
     try {
-      await unassignMember(cardId, userId);
+      await trackCardSave(
+        cardId,
+        () => unassignMember(cardId, userId),
+        translate(
+          "Anggota card gagal dihapus.",
+          "Failed to remove the card member.",
+        ),
+      );
 
       // 🔥 refresh realtime
       await fetchDetail();

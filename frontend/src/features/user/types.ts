@@ -1,11 +1,8 @@
-export type RoleType =
-  | "super_admin"
-  | "manager"
-  | "spv"
-  | "admin"
-  | "koordinator"
-  | "hrd"
-  | "user";
+/**
+ * Nama role mengikuti tabel roles (termasuk role custom), bukan lagi union
+ * tertutup. Gunakan label dari API untuk teks yang ditampilkan ke pengguna.
+ */
+export type RoleType = string;
 
 export interface User {
   id: string;

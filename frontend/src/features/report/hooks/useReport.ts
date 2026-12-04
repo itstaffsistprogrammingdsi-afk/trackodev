@@ -623,8 +623,7 @@ const handleLeaveImpersonation = async () => {
         role === "manager" ||
         role === "spv" ||
         role === "admin" ||
-        role === "koordinator" ||
-        role === "hrd"
+        role === "koordinator"
       ) {
         window.location.assign("/dashboard");
       } else {

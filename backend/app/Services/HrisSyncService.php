@@ -192,7 +192,6 @@ class HrisSyncService
                     User::ROLE_MANAGER,
                     User::ROLE_SPV,
                     User::ROLE_KOORDINATOR,
-                    User::ROLE_HRD,
                     User::ROLE_SUPER_ADMIN,
                 ])
             ) {

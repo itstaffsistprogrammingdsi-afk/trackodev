@@ -9,6 +9,12 @@ import {
 
 import { updateCard } from "../api/card.api";
 import type { Card, UpdateCardRequest } from "../types";
+import {
+  beginCardSave,
+  clearCardDirty,
+  finishCardSave,
+  markCardDirty,
+} from "../state/cardSaveStatus";
 import { translate } from "@/i18n/translate";
 
 interface UseCardDescriptionResult {
@@ -79,7 +85,18 @@ export default function useCardDescription(
         dueDateDirtyRef.current = false;
       }
     }
-    if (Object.keys(payload).length === 0) return true;
+    if (Object.keys(payload).length === 0) {
+      clearCardDirty(currentDetail.id);
+      return true;
+    }
+
+    const cardId = currentDetail.id;
+    const errorMessage = translate(
+      "Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.",
+      "Changes were not saved. Check your connection and try again.",
+    );
+
+    beginCardSave(cardId);
 
     const request = (async () => {
       if (mountedRef.current) {
@@ -88,14 +105,29 @@ export default function useCardDescription(
       }
 
       try {
-        const updated = await updateCard(currentDetail.id, payload);
-        if (detailRef.current?.id === currentDetail.id) {
+        const updated = await updateCard(cardId, payload);
+        if (detailRef.current?.id === cardId) {
           detailRef.current = { ...detailRef.current, ...updated };
         }
-        const changed: Partial<Card> = { id: currentDetail.id };
+        const changed: Partial<Card> = { id: cardId };
         if ("description" in payload) changed.description = payload.description;
         if ("due_date" in payload) changed.due_date = payload.due_date;
-        await onUpdatedRef.current?.(changed);
+
+        // Kalau pengguna mengetik lagi selama request berjalan, perubahan baru
+        // itu masih tertunda dan status harus tetap "Belum tersimpan".
+        if (descriptionDirtyRef.current || dueDateDirtyRef.current) {
+          markCardDirty(cardId);
+        } else {
+          clearCardDirty(cardId);
+        }
+        finishCardSave(cardId, true);
+
+        try {
+          await onUpdatedRef.current?.(changed);
+        } catch (callbackError) {
+          // Refresh parent gagal bukan berarti penyimpanan card gagal.
+          console.error("FAILED CARD UPDATED CALLBACK", callbackError);
+        }
         return true;
       } catch (error) {
         if (
@@ -111,13 +143,10 @@ export default function useCardDescription(
           dueDateDirtyRef.current = true;
         }
         console.error("FAILED SAVE CARD DETAILS", error);
+        markCardDirty(cardId);
+        finishCardSave(cardId, false, errorMessage);
         if (mountedRef.current) {
-          setSaveError(
-            translate(
-              "Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.",
-              "Changes were not saved. Check your connection and try again.",
-            ),
-          );
+          setSaveError(errorMessage);
         }
         return false;
       } finally {
@@ -143,12 +172,15 @@ export default function useCardDescription(
 
   const setDescription: Dispatch<SetStateAction<string>> = useCallback(
     (value) => {
-      setDescriptionState((current) => {
-        const next = typeof value === "function" ? value(current) : value;
-        descriptionRef.current = next;
-        descriptionDirtyRef.current = true;
-        return next;
-      });
+      const current = descriptionRef.current;
+      const next = typeof value === "function" ? value(current) : value;
+
+      if (next === current) return;
+
+      descriptionRef.current = next;
+      descriptionDirtyRef.current = true;
+      setDescriptionState(next);
+      markCardDirty(detailRef.current?.id);
       scheduleSave();
     },
     [scheduleSave],
@@ -156,12 +188,15 @@ export default function useCardDescription(
 
   const setDueDate: Dispatch<SetStateAction<string>> = useCallback(
     (value) => {
-      setDueDateState((current) => {
-        const next = typeof value === "function" ? value(current) : value;
-        dueDateRef.current = next;
-        dueDateDirtyRef.current = true;
-        return next;
-      });
+      const current = dueDateRef.current;
+      const next = typeof value === "function" ? value(current) : value;
+
+      if (next === current) return;
+
+      dueDateRef.current = next;
+      dueDateDirtyRef.current = true;
+      setDueDateState(next);
+      markCardDirty(detailRef.current?.id);
       scheduleSave();
     },
     [scheduleSave],

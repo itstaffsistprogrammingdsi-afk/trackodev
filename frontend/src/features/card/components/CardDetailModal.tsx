@@ -12,6 +12,7 @@ import useCardSidebar from "../hooks/useCardSidebar";
 import useAttachments from "../hooks/useAttachments";
 import useBriefAttachments from "../hooks/useBriefAttachments";
 import useCardActivities from "../hooks/useCardActivities";
+import { resetCardSaveStatus } from "../state/cardSaveStatus";
 
 import TaskSection from "./sections/TaskSection";
 import CommentSection from "./sections/CommentSection";
@@ -19,6 +20,7 @@ import AttachmentSection from "./sections/AttachmentSection";
 import ActivitySection from "./sections/activitySection";
 import CardDetailHeader from "./CardDetailHeader";
 import CardDetailSidebar from "./CardDetailSidebar";
+import CardSaveStatus from "./CardSaveStatus";
 import DuplicateCardModal from "./DuplicateCardModal";
 import RichTextEditor from "./RichTextEditor";
 
@@ -95,6 +97,17 @@ export default function CardDetailModal({
   }, [flushPendingChanges, onClose]);
 
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+
+  // Status simpan hanya berlaku untuk sesi modal yang sedang terbuka. Reset
+  // saat card berganti atau modal ditutup agar tidak membawa error lama.
+  useEffect(() => {
+    const cardId = card?.id;
+    if (!cardId) return;
+
+    if (isOpen) resetCardSaveStatus(cardId);
+
+    return () => resetCardSaveStatus(cardId);
+  }, [card?.id, isOpen]);
 
   const {
     comments,
@@ -401,12 +414,7 @@ export default function CardDetailModal({
                         </p>
                       </div>
 
-                      {saving ? (
-                        <div className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">
-                          <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />
-                          <span>{t("Menyimpan...", "Saving...")}</span>
-                        </div>
-                      ) : refreshing ? (
+                      {refreshing ? (
                         <div className="flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-fg-muted">
                           <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />
                           <span>{t("Menyinkronkan...", "Syncing...")}</span>
@@ -414,9 +422,22 @@ export default function CardDetailModal({
                       ) : null}
                     </div>
                     {saveError ? (
-                      <p role="alert" className="mb-3 text-xs font-medium text-danger">
-                        {saveError}
-                      </p>
+                      <div
+                        role="alert"
+                        className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-danger"
+                      >
+                        <span>{saveError}</span>
+                        <button
+                          type="button"
+                          onClick={() => void flushPendingChanges()}
+                          disabled={saving}
+                          className="rounded px-1 py-0.5 underline underline-offset-2 transition-colors hover:text-danger/80 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
+                        >
+                          {saving
+                            ? t("Mencoba...", "Retrying...")
+                            : t("Coba lagi", "Try again")}
+                        </button>
+                      </div>
                     ) : null}
 
                     <RichTextEditor
@@ -557,8 +578,8 @@ export default function CardDetailModal({
               className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-modal border-t border-line bg-canvas shadow-e3 animate-in slide-in-from-bottom duration-200"
             >
               <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-line-strong" />
-              <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
-                <div>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-fg">{t("Alat card", "Card tools")}</h2>
                   <p className="mt-0.5 text-xs text-fg-muted">
                     {t(
@@ -567,14 +588,17 @@ export default function CardDetailModal({
                     )}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={closeMobileSidebar}
-                  aria-label={t("Tutup card tools", "Close card tools")}
-                  className="flex h-10 w-10 items-center justify-center rounded-control bg-surface-muted text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-                >
-                  <X size={18} />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <CardSaveStatus cardId={detail?.id ?? card.id} />
+                  <button
+                    type="button"
+                    onClick={closeMobileSidebar}
+                    aria-label={t("Tutup card tools", "Close card tools")}
+                    className="flex h-10 w-10 items-center justify-center rounded-control bg-surface-muted text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
               <div className="overflow-y-auto overscroll-contain px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
                 <CardDetailSidebar {...sidebarProps} />

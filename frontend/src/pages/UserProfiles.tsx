@@ -33,6 +33,7 @@ import Button from "../components/ui/button/Button";
 import api from "../lib/axios";
 import UserPermissionModal from '../features/user/components/UserPermissionModal';
 import UserActivityDetailModal from '../features/user/components/UserActivityDetailModal';
+import type { RoleOption } from "@/features/role/types";
 import { useRealtimeRevision } from "@/hooks/useRealtimeRevision";
 import { toast, confirmDialog } from "@/lib/feedback";
 import { useLanguage } from "@/context/LanguageContext";
@@ -41,14 +42,7 @@ import { useLanguage } from "@/context/LanguageContext";
 // TYPES
 // ============================================
 
-type RoleType =
-  | "super_admin"
-  | "manager"
-  | "spv"
-  | "admin"
-  | "koordinator"
-  | "hrd"
-  | "user";
+type RoleType = string;
 
 type User = {
   id: string;
@@ -96,7 +90,6 @@ type PaginatedUsers = {
     total_spv?: number;
     total_admin: number;
     total_koordinator?: number;
-    total_hrd?: number;
     total_user?: number;
   };
 };
@@ -108,7 +101,6 @@ type UserStats = {
   total_spv?: number;
   total_admin: number;
   total_koordinator?: number;
-  total_hrd?: number;
   total_user?: number;
 };
 
@@ -116,19 +108,24 @@ type UserStats = {
 // ROLE STYLE
 // ============================================
 
-const roleStyle: Record<
-  RoleType | "unassigned",
-  string
-> = {
+const roleStyle: Record<string, string> = {
   super_admin: "bg-accent-soft text-accent",
   manager: "bg-success-soft text-success",
   spv: "bg-success-soft text-success",
   admin: "bg-info-soft text-info",
   koordinator: "bg-info-soft text-info",
-  hrd: "bg-warning-soft text-warning",
   user: "bg-surface-muted text-fg-muted",
   unassigned: "bg-warning-soft text-warning",
 };
+
+const FALLBACK_ROLE_OPTIONS: RoleOption[] = [
+  { id: -7, name: "super_admin", label: "Super Admin", is_system: true, is_locked: true, user_count: 0, permission_count: 0 },
+  { id: -6, name: "manager", label: "Manager", is_system: true, is_locked: false, user_count: 0, permission_count: 0 },
+  { id: -5, name: "spv", label: "SPV", is_system: true, is_locked: false, user_count: 0, permission_count: 0 },
+  { id: -4, name: "admin", label: "Admin", is_system: true, is_locked: false, user_count: 0, permission_count: 0 },
+  { id: -3, name: "koordinator", label: "Koordinator", is_system: true, is_locked: false, user_count: 0, permission_count: 0 },
+  { id: -1, name: "user", label: "User", is_system: true, is_locked: false, user_count: 0, permission_count: 0 },
+];
 
 // ============================================
 // HELPER
@@ -143,47 +140,17 @@ const getUserRole = (
 ): RoleType | null => {
   if (!user) return null;
 
-  // PRIORITY ROLE
-  if (
-    user.role &&
-    [
-      "super_admin",
-      "manager",
-      "spv",
-      "admin",
-      "koordinator",
-      "hrd",
-      "user",
-    ].includes(user.role)
-  ) {
-    return user.role as RoleType;
-  }
+  if (user.role) return user.role;
 
-  // FROM ROLES ARRAY
-  if (
-    user.roles &&
-    Array.isArray(user.roles) &&
-    user.roles.length > 0
-  ) {
-    const firstRole = user.roles[0];
-
-    if (
-      [
-        "super_admin",
-        "manager",
-        "spv",
-        "admin",
-        "koordinator",
-        "hrd",
-        "user",
-      ].includes(firstRole)
-    ) {
-      return firstRole as RoleType;
-    }
+  if (user.roles && Array.isArray(user.roles) && user.roles.length > 0) {
+    return user.roles[0];
   }
 
   return null;
 };
+
+const getRoleStyle = (role: string | null): string =>
+  role ? roleStyle[role] ?? "bg-surface-muted text-fg-muted" : roleStyle.unassigned;
 
 const generateTemporaryPassword = (): string => {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -271,7 +238,6 @@ export default function UserProfiles() {
       total_spv: 0,
       total_admin: 0,
       total_koordinator: 0,
-      total_hrd: 0,
       total_user: 0,
     });
 
@@ -300,6 +266,21 @@ export default function UserProfiles() {
 
   const [role, setRole] =
     useState<RoleType | "">("user");
+
+  const [roleOptions, setRoleOptions] =
+    useState<RoleOption[]>(FALLBACK_ROLE_OPTIONS);
+
+  const roleLabel = useCallback(
+    (name: string | null): string => {
+      if (!name) return t("Belum ditetapkan", "Not assigned");
+
+      return (
+        roleOptions.find((option) => option.name === name)?.label ??
+        name.replace(/_/g, " ")
+      );
+    },
+    [roleOptions, t],
+  );
 
   // ============================================
   // FETCH LOGIN USER
@@ -358,7 +339,6 @@ export default function UserProfiles() {
             total_spv: 0,
             total_admin: 0,
             total_koordinator: 0,
-            total_hrd: 0,
             total_user: 0,
           }
         );
@@ -378,6 +358,30 @@ export default function UserProfiles() {
   useEffect(() => {
     fetchAuthUser();
   }, [fetchAuthUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    api
+      .get<{ data: RoleOption[] }>("/roles/options")
+      .then((res) => {
+        if (
+          !cancelled &&
+          Array.isArray(res.data.data) &&
+          res.data.data.length > 0
+        ) {
+          setRoleOptions(res.data.data);
+        }
+      })
+      .catch((error) => {
+        // Dropdown tetap memakai daftar role sistem sebagai fallback.
+        console.error("FAILED FETCH ROLE OPTIONS", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const delay = setTimeout(() => {
@@ -581,7 +585,7 @@ export default function UserProfiles() {
                 <UserIcon className="h-3 w-3" aria-hidden="true" />
                 {authUser.name}
                 <span className="text-fg-subtle">
-                  · {getUserRole(authUser)?.replace("_", " ") ?? t("belum ditetapkan", "not assigned")}
+                  · {roleLabel(getUserRole(authUser))}
                 </span>
               </span>
             ) : null}
@@ -778,41 +782,24 @@ export default function UserProfiles() {
                 {t("Belum ditetapkan", "Not assigned")}
               </option>
 
-              <option value="super_admin">
-                {t("Super Admin")}
-              </option>
-
-              <option value="manager">
-                {t("Manager")}
-              </option>
-
-              <option value="spv">
-                {t("SPV")}
-              </option>
-
-              <option value="admin">
-                {t("Admin")}
-              </option>
-
-              <option value="koordinator">
-                {t("Koordinator")}
-              </option>
-
-              <option value="hrd">
-                {t("HRD")}
-              </option>
-
-              <option value="user">
-                {t("User")}
-              </option>
+              {roleOptions.map((option) => (
+                <option key={option.name} value={option.name}>
+                  {option.label}
+                </option>
+              ))}
             </select>
 
             <p className="text-[11px] leading-5 text-fg-muted text-fg-subtle">
               <strong>Super Admin</strong>: {t("seluruh sistem.", "the entire system.")}{" "}
               <strong>Manager / SPV</strong>: {t("akses penuh satu divisi, termasuk Report.", "full access to one division, including Reports.")}{" "}
               <strong>Admin / Koordinator</strong>: {t("scope satu divisi; create/update operasional, tanpa hapus data, tanpa kelola master, Report baca/preview/export tanpa QC.", "one-division scope; operational create/update, no data deletion, no master-data management, report read/preview/export without QC.")}{" "}
-              <strong>HRD</strong>: {t("akses baca seluruh divisi tanpa hak mengubah data.", "read access to all divisions without the right to change data.")}{" "}
               <strong>User</strong>: {t("terbatas pada campaign/task yang dibuat atau diikuti.", "limited to campaigns/tasks they created or joined.")}
+              <span className="mt-1 block">
+                {t(
+                  "Role custom mengikuti permission yang diatur di halaman Role & akses.",
+                  "Custom roles follow the permissions configured on the Roles & access page.",
+                )}
+              </span>
             </p>
           </div>
         </div>
@@ -973,11 +960,9 @@ export default function UserProfiles() {
 
                         <td className="px-6 py-5">
                           <span
-                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${roleStyle[roleKey]}`}
+                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${getRoleStyle(roleKey)}`}
                           >
-                            {userRole
-                              ? userRole.replace("_", " ")
-                              : t("Belum ditetapkan", "Not assigned")}
+                            {roleLabel(userRole)}
                           </span>
                         </td>
 
@@ -1085,11 +1070,9 @@ export default function UserProfiles() {
 
                         <div className="mt-3">
                           <span
-                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${roleStyle[roleKey]}`}
+                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${getRoleStyle(roleKey)}`}
                           >
-                            {userRole
-                              ? userRole.replace("_", " ")
-                              : t("Belum ditetapkan", "Not assigned")}
+                            {roleLabel(userRole)}
                           </span>
                         </div>
                       </div>

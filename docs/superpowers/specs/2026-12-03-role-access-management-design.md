@@ -40,7 +40,7 @@ Saat ini permission role di-hardcode di `PermissionCatalog` lalu di-`syncPermiss
 
 ## 6. Kondisi Saat Ini
 
-- Role aktif: `super_admin`, `manager`, `spv`, `admin`, `koordinator`, `hrd`, `user` (dibaca dinamis dari tabel `roles`).
+- Role aktif: `super_admin`, `manager`, `spv`, `admin`, `koordinator`, `user` (dibaca dinamis dari tabel `roles`). Role `hrd` sudah dihapus pada 2026-12-04; user yang memakainya dipindahkan ke `user`.
 - Permission memakai Spatie; route API dijaga middleware `permission:<name>`.
 - `PermissionCatalog` menyimpan daftar permission, label modul, deskripsi, default permission per role, dan `dependenciesFor()`.
 - `PermissionCatalog::metadataFor()` sudah dipakai `UserPermissionModal` untuk mengelompokkan permission per modul.
@@ -133,7 +133,7 @@ Response:
 }
 ```
 
-- Role diurutkan dengan `super_admin` pertama, lalu urutan role yang stabil (mis. `manager`, `spv`, `admin`, `koordinator`, `hrd`, `user`, lalu nama lain).
+- Role diurutkan dengan `super_admin` pertama, lalu urutan role yang stabil (mis. `manager`, `spv`, `admin`, `koordinator`, `user`, lalu nama lain).
 - `permission_catalog` berasal dari `PermissionCatalog::metadataFor()` dengan seluruh nama permission di database.
 - `permissions` berisi nama permission yang saat ini dimiliki role.
 - `user_count` memakai relasi `users()` milik Spatie Role.
@@ -193,8 +193,11 @@ Tambahkan `App\Support\RoleCatalog` (atau private method di controller) untuk la
 | `spv` | SPV | Setara Manager untuk operasional divisi. |
 | `admin` | Admin | Operasional divisi tanpa hapus data dan master. |
 | `koordinator` | Koordinator | Setara Admin untuk operasional divisi. |
-| `hrd` | HRD | Baca lintas divisi. |
 | `user` | User | Pekerjaan sendiri dan campaign yang diikuti. |
+
+`hrd` pernah ada sebagai role baca lintas divisi, tetapi dihapus pada
+2026-12-04. Nama `hrd` tetap dicadangkan agar tidak dibuat ulang sebagai role
+custom.
 
 Role yang tidak dikenal memakai `Str::headline($name)` dan deskripsi kosong.
 
@@ -354,3 +357,16 @@ Keputusan berikut diambil agar desain bisa langsung direncanakan tanpa pertanyaa
 3. **Dependency graph lengkap dikirim ke frontend.** `GET /api/roles` menyertakan `dependencies`; frontend melakukan cascade dua arah (centang dependency, cabut dependent) memakai peta yang sama dengan backend. Ini mencegah server menambah permission yang tidak terlihat di UI dan membuat hitungan perubahan akurat.
 
 4. **Log role disembunyikan dari feed aktivitas umum.** `DashboardController::activities` dan `ReportController::getUserActivityLogs` mengecualikan `entity_type = 'role'`. Detail permission hanya di `meta`, bukan di description.
+
+## 13. Ekstensi CRUD Role (2026-12-04)
+
+Scope v1 di atas hanya mengatur permission. Ekstensi berikut menambahkan CRUD role penuh tanpa mengubah model permission:
+
+- `roles` mendapat kolom `label` dan `description` (migration additive). Nilai lama diisi dari `RoleCatalog`.
+- `POST /api/roles` membuat role custom beserta permission awal.
+- `PUT /api/roles/{role}` dapat mengubah `label`, `description`, `name` (hanya role custom), dan/atau `permissions`.
+- `DELETE /api/roles/{role}` hanya untuk role custom tanpa user. Role sistem dan `super_admin` tetap dilindungi.
+- `GET /api/roles/options` menyediakan daftar ringkas untuk dropdown User Management.
+- Role custom dapat di-assign lewat User Management; validasi role tidak lagi memakai daftar union tertutup.
+- Activity log memakai aksi `created`, `updated`, `permissions_updated`, dan `deleted`, tetap dengan `entity_id = null`.
+- Permission itu sendiri tetap dikelola kode (`PermissionCatalog`) karena nama permission terikat ke route/middleware. "CRUD akses" berarti assign/update/remove permission pada role, bukan membuat permission arbitrer yang tidak dipakai aplikasi.
