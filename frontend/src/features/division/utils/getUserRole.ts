@@ -4,7 +4,6 @@ export type RoleType =
   | 'spv'
   | 'admin'
   | 'koordinator'
-  | 'hrd'
   | 'user'
 
 type UserLike = {
@@ -32,7 +31,6 @@ export const getUserRole = (
       'spv',
       'admin',
       'koordinator',
-      'hrd',
       'user'
     ].includes(user.role)
   ) {
@@ -54,7 +52,6 @@ export const getUserRole = (
         'spv',
         'admin',
         'koordinator',
-        'hrd',
         'user'
       ].includes(role)
     ) {

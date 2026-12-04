@@ -74,7 +74,7 @@ class VirtualOfficePresenceTest extends TestCase
         $this->assertSame(['Online Kreatif'], array_column($groupA['users'], 'name'));
     }
 
-    public function test_hrd_role_uses_global_division_scope(): void
+    public function test_global_division_permission_uses_global_division_scope(): void
     {
         $divisionA = $this->createDivision('Divisi Kreatif');
         $divisionB = $this->createDivision('Divisi Teknologi');
@@ -85,7 +85,8 @@ class VirtualOfficePresenceTest extends TestCase
         $userB = $this->createUser('Anggota Teknologi', now()->subSeconds(5));
         $userB->divisions()->attach($divisionB->id);
 
-        $viewer = $this->createUser('HRD Global', null, User::ROLE_HRD);
+        $viewer = $this->createUser('Global Viewer', null, User::ROLE_USER);
+        $viewer->givePermissionTo('division.view_all');
 
         Sanctum::actingAs($viewer);
 

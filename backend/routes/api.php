@@ -626,7 +626,10 @@ Route::middleware([
     Route::put('users/{user}/password', [UserController::class, 'resetPassword']);
 
     Route::get('roles', [RoleController::class, 'index']);
+    Route::get('roles/options', [RoleController::class, 'options']);
+    Route::post('roles', [RoleController::class, 'store']);
     Route::put('roles/{role}', [RoleController::class, 'update']);
+    Route::delete('roles/{role}', [RoleController::class, 'destroy']);
 
     Route::apiResource(
         'users',

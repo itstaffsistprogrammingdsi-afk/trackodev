@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AxiosError } from "axios";
-import { AlertCircle, KeyRound, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  KeyRound,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -8,9 +15,33 @@ import { useLanguage } from "@/context/LanguageContext";
 import type { PermissionCatalogModule } from "@/features/user/types";
 import { confirmDialog, toast } from "@/lib/feedback";
 import PermissionMatrix from "../components/PermissionMatrix";
+import RoleFormModal, {
+  type RoleFormValues,
+} from "../components/RoleFormModal";
 import RoleList from "../components/RoleList";
-import { useRoleAccess, useUpdateRolePermissions } from "../hooks/useRoles";
+import {
+  useCreateRole,
+  useDeleteRole,
+  useRoleAccess,
+  useUpdateRole,
+  useUpdateRolePermissions,
+} from "../hooks/useRoles";
 import type { RoleSummary } from "../types";
+
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof AxiosError) {
+    const data = error.response?.data as
+      | { message?: string; errors?: Record<string, string[]> }
+      | undefined;
+    const firstValidationMessage = data?.errors
+      ? Object.values(data.errors).find((messages) => messages?.length)?.[0]
+      : undefined;
+
+    return firstValidationMessage ?? data?.message ?? fallback;
+  }
+
+  return fallback;
+}
 
 function addDependencies(
   target: Set<string>,
@@ -30,15 +61,21 @@ export default function RoleAccessPage() {
   const { t } = useLanguage();
   const { data, isLoading, isError, refetch } = useRoleAccess();
   const updateRole = useUpdateRolePermissions();
+  const createRole = useCreateRole();
+  const updateRoleDetails = useUpdateRole();
+  const deleteRole = useDeleteRole();
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [baseline, setBaseline] = useState<Set<string>>(new Set());
+  const [roleFormOpen, setRoleFormOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
   const loadedRoleId = useRef<number | null>(null);
 
   const selectedRole =
     data?.roles.find((role) => role.id === selectedRoleId) ?? null;
   const readOnly = selectedRole?.is_locked ?? false;
   const isSaving = updateRole.isPending;
+  const isFormSaving = createRole.isPending || updateRoleDetails.isPending;
   const matrixReadOnly = readOnly || isSaving;
 
   useEffect(() => {
@@ -181,13 +218,125 @@ export default function RoleAccessPage() {
       loadedRoleId.current = updated.id;
       toast.success(t("Akses role disimpan.", "Role access saved."));
     } catch (error) {
-      const message =
-        error instanceof AxiosError
-          ? (error.response?.data as { message?: string } | undefined)?.message
-          : undefined;
       toast.error(
-        message ??
+        getApiErrorMessage(
+          error,
           t("Gagal menyimpan akses role.", "Failed to save role access."),
+        ),
+      );
+    }
+  };
+
+  const openCreateRole = async () => {
+    if (isSaving || isFormSaving) return;
+
+    if (isDirty) {
+      const confirmed = await confirmDialog({
+        title: t("Batalkan perubahan?", "Discard changes?"),
+        message: t(
+          "Perubahan akses pada role ini belum disimpan.",
+          "Access changes to this role have not been saved.",
+        ),
+        confirmText: t("Batalkan", "Discard"),
+        cancelText: t("Kembali", "Keep editing"),
+        variant: "danger",
+      });
+      if (!confirmed) return;
+
+      setSelected(new Set(baseline));
+    }
+
+    setEditingRole(null);
+    setRoleFormOpen(true);
+  };
+
+  const openEditRole = () => {
+    if (!selectedRole || readOnly || isSaving || isFormSaving) return;
+    setEditingRole(selectedRole);
+    setRoleFormOpen(true);
+  };
+
+  const closeRoleForm = () => {
+    if (isFormSaving) return;
+    setRoleFormOpen(false);
+    setEditingRole(null);
+  };
+
+  const handleRoleFormSubmit = async (values: RoleFormValues) => {
+    if (isFormSaving) return;
+
+    try {
+      if (editingRole) {
+        const updated = await updateRoleDetails.mutateAsync({
+          roleId: editingRole.id,
+          payload: {
+            label: values.label,
+            description: values.description,
+            ...(editingRole.can_edit_name ? { name: values.name } : {}),
+          },
+        });
+
+        setSelectedRoleId(updated.id);
+        toast.success(t("Role diperbarui.", "Role updated."));
+      } else {
+        const created = await createRole.mutateAsync({
+          name: values.name,
+          label: values.label,
+          description: values.description,
+          permissions: values.permissions ?? [],
+        });
+        const next = new Set(created.permissions);
+
+        setSelectedRoleId(created.id);
+        setSelected(next);
+        setBaseline(new Set(next));
+        loadedRoleId.current = created.id;
+        toast.success(t("Role dibuat.", "Role created."));
+      }
+
+      setRoleFormOpen(false);
+      setEditingRole(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(
+          error,
+          t("Gagal menyimpan role.", "Failed to save role."),
+        ),
+      );
+    }
+  };
+
+  const handleDeleteRole = async () => {
+    if (!selectedRole || !selectedRole.can_delete || deleteRole.isPending) {
+      return;
+    }
+
+    const confirmed = await confirmDialog({
+      title: t("Hapus role?", "Delete role?"),
+      message: t(
+        'Role "{name}" akan dihapus permanen beserta pengaturan aksesnya.',
+        'Role "{name}" will be permanently deleted along with its access settings.',
+        { name: selectedRole.label },
+      ),
+      confirmText: t("Hapus", "Delete"),
+      cancelText: t("Batal", "Cancel"),
+      variant: "danger",
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteRole.mutateAsync(selectedRole.id);
+      setSelectedRoleId(null);
+      setSelected(new Set());
+      setBaseline(new Set());
+      loadedRoleId.current = null;
+      toast.success(t("Role dihapus.", "Role deleted."));
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(
+          error,
+          t("Gagal menghapus role.", "Failed to delete role."),
+        ),
       );
     }
   };
@@ -236,9 +385,20 @@ export default function RoleAccessPage() {
         }
         title={t("Role & akses", "Roles & access")}
         description={t(
-          "Atur permission setiap role. Super Admin selalu memiliki seluruh akses.",
-          "Manage each role's permissions. Super Admin always has full access.",
+          "Buat role, atur permission, dan kelola akses setiap role. Super Admin selalu memiliki seluruh akses.",
+          "Create roles, manage permissions, and control each role's access. Super Admin always has full access.",
         )}
+        actions={
+          <button
+            type="button"
+            onClick={() => void openCreateRole()}
+            disabled={isSaving || isFormSaving}
+            className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3.5 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus size={16} aria-hidden="true" />
+            {t("Tambah role", "Add role")}
+          </button>
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -251,40 +411,86 @@ export default function RoleAccessPage() {
         <section className="space-y-4 rounded-panel border border-line bg-surface p-5">
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-fg">
-                {selectedRole?.label ?? t("Pilih role", "Select a role")}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-semibold text-fg">
+                  {selectedRole?.label ?? t("Pilih role", "Select a role")}
+                </h2>
                 {selectedRole?.is_locked ? (
                   <span className="rounded-full bg-surface-muted px-2 py-0.5 text-2xs font-medium text-fg-subtle">
                     {t("Terkunci", "Locked")}
                   </span>
                 ) : null}
-              </h2>
+                {selectedRole?.is_custom ? (
+                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-2xs font-medium text-accent">
+                    {t("Custom", "Custom")}
+                  </span>
+                ) : null}
+              </div>
               <p className="mt-1 text-sm text-fg-muted">
                 {selectedRole?.description ||
                   t("Tidak ada deskripsi.", "No description.")}
               </p>
             </div>
 
-            {!readOnly ? (
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedRole && !readOnly ? (
                 <button
                   type="button"
-                  onClick={selectAll}
-                  disabled={isSaving}
-                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={openEditRole}
+                  disabled={isSaving || isFormSaving}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {t("Pilih semua", "Select all")}
+                  <Pencil size={13} aria-hidden="true" />
+                  {t("Edit", "Edit")}
                 </button>
+              ) : null}
+
+              {selectedRole?.is_custom ? (
                 <button
                   type="button"
-                  onClick={clearAll}
-                  disabled={isSaving}
-                  className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void handleDeleteRole()}
+                  disabled={
+                    !selectedRole.can_delete ||
+                    deleteRole.isPending ||
+                    isSaving
+                  }
+                  title={
+                    selectedRole.can_delete
+                      ? t("Hapus role", "Delete role")
+                      : t(
+                          "Role masih digunakan oleh {count} user.",
+                          "Role is still assigned to {count} users.",
+                          { count: selectedRole.user_count },
+                        )
+                  }
+                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-danger/20 bg-danger-soft px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-soft/70 disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-fg-subtle"
                 >
-                  {t("Kosongkan", "Clear")}
+                  <Trash2 size={13} aria-hidden="true" />
+                  {t("Hapus", "Delete")}
                 </button>
-              </div>
-            ) : null}
+              ) : null}
+
+              {selectedRole && !readOnly ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={selectAll}
+                    disabled={isSaving}
+                    className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {t("Pilih semua", "Select all")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    disabled={isSaving}
+                    className="h-8 rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {t("Kosongkan", "Clear")}
+                  </button>
+                </>
+              ) : null}
+            </div>
           </header>
 
           {selectedRole?.is_locked ? (
@@ -292,6 +498,16 @@ export default function RoleAccessPage() {
               {t(
                 "Super Admin selalu memiliki seluruh akses. Permission role ini tidak dapat diubah.",
                 "Super Admin always has full access. This role's permissions cannot be changed.",
+              )}
+            </p>
+          ) : null}
+
+          {selectedRole?.is_custom && !selectedRole.can_delete ? (
+            <p className="rounded-card bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+              {t(
+                "Role ini masih dipakai oleh {count} user dan belum dapat dihapus.",
+                "This role is still assigned to {count} users and cannot be deleted yet.",
+                { count: selectedRole.user_count },
               )}
             </p>
           ) : null}
@@ -351,6 +567,17 @@ export default function RoleAccessPage() {
           ) : null}
         </section>
       </div>
+
+      {roleFormOpen ? (
+        <RoleFormModal
+          open={roleFormOpen}
+          role={editingRole}
+          roles={data.roles}
+          saving={isFormSaving}
+          onClose={closeRoleForm}
+          onSubmit={handleRoleFormSubmit}
+        />
+      ) : null}
     </div>
   );
 }

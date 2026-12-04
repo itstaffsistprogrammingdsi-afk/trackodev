@@ -6,6 +6,33 @@ use Illuminate\Support\Str;
 
 final class RoleCatalog
 {
+    /**
+     * Role bawaan yang direferensikan oleh kode, policy, dan sinkronisasi HRIS.
+     * Role ini tidak boleh diganti nama atau dihapus dari UI.
+     *
+     * `hrd` adalah nama legacy yang sudah dihapus dari produk. Nama tersebut
+     * tetap dicadangkan agar tidak dibuat ulang sebagai role custom.
+     */
+    public const SYSTEM_ROLES = [
+        'super_admin',
+        'manager',
+        'spv',
+        'admin',
+        'koordinator',
+        'hrd',
+        'user',
+    ];
+
+    public static function systemNames(): array
+    {
+        return self::SYSTEM_ROLES;
+    }
+
+    public static function isSystem(string $name): bool
+    {
+        return in_array($name, self::SYSTEM_ROLES, true);
+    }
+
     public static function for(string $name): array
     {
         $metadata = [

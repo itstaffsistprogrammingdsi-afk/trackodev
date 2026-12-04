@@ -39,8 +39,6 @@ class User extends Authenticatable
 
     public const ROLE_KOORDINATOR = 'koordinator';
 
-    public const ROLE_HRD = 'hrd';
-
     public const ROLE_USER = 'user';
 
     // ============================================
@@ -212,15 +210,7 @@ class User extends Authenticatable
     public function isPrivilegedAccount(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isHrd()
             || $this->hasDivisionScope();
-    }
-
-    public function isHrd(): bool
-    {
-        return $this->hasRole(
-            self::ROLE_HRD
-        );
     }
 
     public function isUser(): bool

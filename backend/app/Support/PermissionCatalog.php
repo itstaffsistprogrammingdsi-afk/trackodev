@@ -408,11 +408,11 @@ final class PermissionCatalog
     }
 
     /**
-     * HRD = akun lintas divisi dengan akses baca menyeluruh.
+     * Legacy: permission default role HRD.
      *
-     * Role ini tidak mengelola divisi maupun konten: seluruh aksi tulis
-     * (create/update/delete/assign/QC/upload) tetap harus diberikan eksplisit
-     * lewat "Atur akses" bila benar-benar dibutuhkan.
+     * Role HRD sudah dihapus dari produk. Method ini dipertahankan karena
+     * migration lama masih memanggilnya saat instalasi baru; role tersebut
+     * kemudian dihapus oleh migration `remove_hrd_role`.
      */
     public static function hrdPermissions(): array
     {
