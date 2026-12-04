@@ -782,7 +782,9 @@ class DashboardController extends Controller
      */
     private function activityData($user, string $scope, string $range)
     {
-        $query = ActivityLog::with('user')->latest();
+        $query = ActivityLog::with('user')
+            ->where('entity_type', '!=', 'role')
+            ->latest();
 
         if ($scope === 'me') {
             $query->where('user_id', $user->id);

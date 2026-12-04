@@ -25,43 +25,30 @@ class PermissionSeeder extends Seeder
         // Permission lama terlalu luas dan tidak lagi digunakan.
         Permission::whereIn('name', ['label.manage', 'brand.manage'])->delete();
 
-        $superAdmin = Role::firstOrCreate([
-            'name' => 'super_admin',
-            'guard_name' => 'web',
-        ]);
-        $admin = Role::firstOrCreate([
-            'name' => 'admin',
-            'guard_name' => 'web',
-        ]);
-        $manager = Role::firstOrCreate([
-            'name' => 'manager',
-            'guard_name' => 'web',
-        ]);
-        $spv = Role::firstOrCreate([
-            'name' => 'spv',
-            'guard_name' => 'web',
-        ]);
-        $koordinator = Role::firstOrCreate([
-            'name' => 'koordinator',
-            'guard_name' => 'web',
-        ]);
-        $hrd = Role::firstOrCreate([
-            'name' => 'hrd',
-            'guard_name' => 'web',
-        ]);
-        $user = Role::firstOrCreate([
-            'name' => 'user',
-            'guard_name' => 'web',
-        ]);
+        $roleDefaults = [
+            'super_admin' => Permission::where('guard_name', 'web')->pluck('name')->all(),
+            'admin' => PermissionCatalog::adminPermissions(),
+            'manager' => PermissionCatalog::managerPermissions(),
+            'spv' => PermissionCatalog::spvPermissions(),
+            'koordinator' => PermissionCatalog::coordinatorPermissions(),
+            'hrd' => PermissionCatalog::hrdPermissions(),
+            'user' => PermissionCatalog::userPermissions(),
+        ];
 
-        // Super Admin selalu memperoleh seluruh permission yang terdaftar.
-        $superAdmin->syncPermissions(Permission::where('guard_name', 'web')->get());
-        $admin->syncPermissions(PermissionCatalog::adminPermissions());
-        $manager->syncPermissions(PermissionCatalog::managerPermissions());
-        $spv->syncPermissions(PermissionCatalog::spvPermissions());
-        $koordinator->syncPermissions(PermissionCatalog::coordinatorPermissions());
-        $hrd->syncPermissions(PermissionCatalog::hrdPermissions());
-        $user->syncPermissions(PermissionCatalog::userPermissions());
+        foreach ($roleDefaults as $roleName => $permissions) {
+            $role = Role::firstOrCreate([
+                'name' => $roleName,
+                'guard_name' => 'web',
+            ]);
+
+            if (
+                $roleName === 'super_admin'
+                || $role->wasRecentlyCreated
+                || $role->permissions()->count() === 0
+            ) {
+                $role->syncPermissions($permissions);
+            }
+        }
 
         $registrar->forgetCachedPermissions();
     }

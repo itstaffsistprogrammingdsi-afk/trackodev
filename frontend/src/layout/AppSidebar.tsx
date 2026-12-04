@@ -8,6 +8,7 @@ import {
   ChevronsLeft,
   FolderKanban,
   Search,
+  ShieldCheck,
 } from "lucide-react";
 import api from "@/lib/axios";
 
@@ -81,6 +82,7 @@ const navEnglish: Record<string, string> = {
   Chats: "Chats",
   Report: "Reports",
   "User Management": "User management",
+  "Role & akses": "Roles & access",
   "Studio Maskot": "Mascot studio",
   Utama: "Main",
   Kolaborasi: "Collaboration",
@@ -483,8 +485,12 @@ const AppSidebar: React.FC = () => {
   const { language, t } = useLanguage();
 
   const label = useCallback(
-    (name: string) => t(name, navEnglish[name] ?? name),
-    [t],
+    (name: string) => {
+      // Dibaca agar command palette ikut recompute saat bahasa berganti.
+      void language;
+      return t(name, navEnglish[name] ?? name);
+    },
+    [t, language],
   );
 
   const isSuperAdmin = useMemo(() => {
@@ -702,6 +708,15 @@ const AppSidebar: React.FC = () => {
               },
             ]
           : []),
+        ...(isSuperAdmin
+          ? [
+              {
+                icon: <ShieldCheck />,
+                name: "Role & akses",
+                path: "/roles",
+              },
+            ]
+          : []),
         {
           icon: <BoxCubeIcon />,
           name: "Studio Maskot",
@@ -723,7 +738,7 @@ const AppSidebar: React.FC = () => {
         },
       ];
     }
-  }, [divisionId, workspaceId, campaignId, can, canViewAllDivisions]);
+  }, [divisionId, workspaceId, campaignId, can, canViewAllDivisions, isSuperAdmin]);
 
   const paletteItems = useMemo<CommandPaletteItem[]>(() => {
     const result: CommandPaletteItem[] = [];
@@ -763,8 +778,7 @@ const AppSidebar: React.FC = () => {
     }
 
     return result;
-    // `language` ikut dependency agar label palette ikut berubah saat bahasa diganti.
-  }, [navItems, label, language]);
+  }, [navItems, label]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {

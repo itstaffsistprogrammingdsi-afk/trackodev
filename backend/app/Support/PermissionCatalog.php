@@ -259,6 +259,12 @@ final class PermissionCatalog
 
     public static function dependenciesFor(string $permission): array
     {
+        // Mention dan bypass memang dipakai tanpa akses daftar user. Role
+        // default (manager sampai user) sengaja tidak memiliki user.view.
+        if (in_array($permission, ['user.mention', 'user.bypass'], true)) {
+            return [];
+        }
+
         [$module, $action] = array_pad(explode('.', $permission, 2), 2, null);
         $dependencies = [];
 
@@ -293,7 +299,10 @@ final class PermissionCatalog
             default => [],
         };
 
-        return array_values(array_unique(array_merge($dependencies, $parentViews)));
+        return array_values(array_diff(
+            array_unique(array_merge($dependencies, $parentViews)),
+            [$permission],
+        ));
     }
 
     /**

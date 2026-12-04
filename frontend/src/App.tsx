@@ -7,6 +7,7 @@ import AppLayout from "./layout/AppLayout";
 import { ScrollToTop } from "./components/common/ScrollToTop";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import PermissionRoute from "./components/auth/PermissionRoute";
+import RoleRoute from "./components/auth/RoleRoute";
 
 import MobileAppBridge from "@/components/common/MobileAppBridge";
 import FeedbackProvider from "@/components/ui/feedback/FeedbackProvider";
@@ -19,6 +20,7 @@ const ResetPassword = lazy(() => import("./pages/AuthPages/ResetPassword"));
 const NotFound = lazy(() => import("./pages/OtherPage/NotFound"));
 const FileLocked = lazy(() => import("./pages/OtherPage/FileLocked"));
 const UserProfiles = lazy(() => import("./pages/UserProfiles"));
+const RoleAccessPage = lazy(() => import("@/features/role/pages/RoleAccessPage"));
 const Videos = lazy(() => import("./pages/UiElements/Videos"));
 const Images = lazy(() => import("./pages/UiElements/Images"));
 const Alerts = lazy(() => import("./pages/UiElements/Alerts"));
@@ -219,6 +221,15 @@ export default function App() {
               <PermissionRoute permission="profile.view">
                 <UserProfiles />
               </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/roles"
+            element={
+              <RoleRoute role="super_admin">
+                <RoleAccessPage />
+              </RoleRoute>
             }
           />
 
