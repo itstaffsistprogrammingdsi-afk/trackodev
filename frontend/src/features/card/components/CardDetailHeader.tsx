@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { updateCard } from "../api/card.api";
 import { Brand, User, Label, Card, CardPriority } from "../types";
 import PrioritySection from "./sections/PrioritySection";
+import CardSaveStatus from "./CardSaveStatus";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { openAssistant } from "@/features/ai/assistant";
+import { trackCardSave } from "../state/cardSaveStatus";
 
 interface Props {
   cardId: string;
@@ -79,10 +81,20 @@ export default function CardDetailHeader({
     try {
       setSavingTitle(true);
       setActionError("");
-      const updated = await updateCard(cardId, { title: value });
+      const updated = await trackCardSave(
+        cardId,
+        () => updateCard(cardId, { title: value }),
+        t("Judul card gagal disimpan.", "Failed to save the card title."),
+      );
       setDetail(updated);
-      await onUpdated(updated);
       setEditingTitle(false);
+
+      try {
+        await onUpdated(updated);
+      } catch (callbackError) {
+        // Refresh parent gagal bukan berarti judul gagal disimpan.
+        console.error("FAILED CARD UPDATED CALLBACK", callbackError);
+      }
     } catch (error) {
       console.error("Failed to update title:", error);
       setTitleValue(title);
@@ -144,7 +156,7 @@ export default function CardDetailHeader({
                 </div>
               )}
 
-              <p className="mt-1 text-xs text-fg-muted md:text-[13px]">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted md:text-[13px]">
                 <span className="md:hidden">
                   {t("Detail card dan progres pekerjaan", "Card details and work progress")}
                 </span>
@@ -154,7 +166,12 @@ export default function CardDetailHeader({
                     {listName || t("Tanpa daftar", "No list")}
                   </span>
                 </span>
-              </p>
+                <span
+                  aria-hidden="true"
+                  className="hidden h-1 w-1 rounded-full bg-line-strong sm:block"
+                />
+                <CardSaveStatus cardId={cardId} />
+              </div>
             </div>
           </div>
 
@@ -255,12 +272,20 @@ export default function CardDetailHeader({
                   onChange={async (newPriority) => {
                     try {
                       setActionError("");
-                      const updated = await updateCard(cardId, {
-                        priority: newPriority,
-                      });
+                      const updated = await trackCardSave(
+                        cardId,
+                        () => updateCard(cardId, { priority: newPriority }),
+                        t("Priority gagal diperbarui.", "Failed to update priority."),
+                      );
 
                       setDetail(updated);
-                      await onUpdated(updated);
+
+                      try {
+                        await onUpdated(updated);
+                      } catch (callbackError) {
+                        // Refresh parent gagal bukan berarti priority gagal disimpan.
+                        console.error("FAILED CARD UPDATED CALLBACK", callbackError);
+                      }
                     } catch (error) {
                       console.error("Failed to update priority:", error);
                       setActionError(t("Priority gagal diperbarui.", "Failed to update priority."));

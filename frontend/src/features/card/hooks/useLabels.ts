@@ -10,6 +10,7 @@ import {
 
 import { Card, Label } from "../types";
 import { useRealtimeRevision } from "@/hooks/useRealtimeRevision";
+import { trackCardSave } from "../state/cardSaveStatus";
 import { translate } from "@/i18n/translate";
 
 interface Props {
@@ -92,9 +93,13 @@ export default function useLabels({
       // 🔥 Auto-attach label baru ke card yang sedang dibuka,
       // supaya tidak perlu klik "add" manual lagi.
       if (detail) {
-        const updated = await attachLabel(
+        const updated = await trackCardSave(
           detail.id,
-          created.id
+          () => attachLabel(detail.id, created.id),
+          translate(
+            "Label gagal dipasang ke card.",
+            "Failed to attach the label to the card.",
+          ),
         );
 
         setDetail((prev) => {
@@ -133,9 +138,10 @@ async function attach(
   if (!detail) return;
 
   try {
-    const updated = await attachLabel(
+    const updated = await trackCardSave(
       detail.id,
-      labelId
+      () => attachLabel(detail.id, labelId),
+      translate("Label gagal ditambahkan.", "Failed to attach the label."),
     );
 
     setDetail((prev) => {
@@ -164,9 +170,10 @@ async function detach(
   if (!detail) return;
 
   try {
-    const updated = await detachLabel(
+    const updated = await trackCardSave(
       detail.id,
-      labelId
+      () => detachLabel(detail.id, labelId),
+      translate("Label gagal dilepas.", "Failed to detach the label."),
     );
 
     setDetail((prev) => {

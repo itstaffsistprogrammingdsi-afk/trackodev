@@ -5,6 +5,7 @@ import { translate } from "@/i18n/translate";
 
 import { CardTask } from "../types";
 import { useRealtimeRevision } from "@/hooks/useRealtimeRevision";
+import { trackCardSave } from "../state/cardSaveStatus";
 
 interface ReturnType {
   tasks: CardTask[];
@@ -102,11 +103,15 @@ export default function useTasks(
     ]);
 
     try {
-      const res = await api.post(
-        `/cards/${cardId}/tasks`,
-        {
-          title,
-        },
+      const res = await trackCardSave(
+        cardId,
+        () => api.post(
+          `/cards/${cardId}/tasks`,
+          {
+            title,
+          },
+        ),
+        translate("Subtask gagal disimpan.", "Failed to save the subtask."),
       );
 
       const createdTask =
@@ -120,7 +125,7 @@ export default function useTasks(
             : task,
         ),
       );
-      setError(translate("Task gagal ditambahkan.", "Failed to add subtask."));
+      setError("");
     } catch (err) {
       console.error(
         "FAILED CREATE TASK",
@@ -134,6 +139,7 @@ export default function useTasks(
             task.id !== tempTask.id,
         ),
       );
+      setError(translate("Task gagal ditambahkan.", "Failed to add subtask."));
     }
   };
 
@@ -159,10 +165,16 @@ export default function useTasks(
     );
 
     try {
-      await api.patch(
-        `/tasks/${id}/complete`,
+      await trackCardSave(
+        cardId,
+        () => api.patch(`/tasks/${id}/complete`),
+        translate(
+          "Status task gagal disimpan.",
+          "Failed to save the subtask status.",
+        ),
       );
 
+      setError("");
       onUpdated?.();
     } catch (err) {
       console.error(
@@ -192,7 +204,12 @@ export default function useTasks(
     );
 
     try {
-      await api.delete(`/tasks/${id}`);
+      await trackCardSave(
+        cardId,
+        () => api.delete(`/tasks/${id}`),
+        translate("Task gagal dihapus.", "Failed to delete the subtask."),
+      );
+      setError("");
     } catch (err) {
       console.error(
         "FAILED DELETE TASK",

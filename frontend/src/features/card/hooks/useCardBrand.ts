@@ -3,6 +3,7 @@ import api from "@/lib/axios";
 import { Brand, Card } from "../types";
 import { useRealtimeRevision } from "@/hooks/useRealtimeRevision";
 import { deleteBrand as deleteBrandRequest } from "../api/card.api";
+import { trackCardSave } from "../state/cardSaveStatus";
 import { translate } from "@/i18n/translate";
 
 interface UseCardBrandReturn {
@@ -87,7 +88,14 @@ export function useCardBrand(
 
       const newBrand: Brand = res.data.data ?? res.data;
 
-      await api.post(`/cards/${card.id}/brands/${newBrand.id}/attach`);
+      await trackCardSave(
+        card.id,
+        () => api.post(`/cards/${card.id}/brands/${newBrand.id}/attach`),
+        translate(
+          "Brand gagal dipasang ke card.",
+          "Failed to attach the brand to the card.",
+        ),
+      );
 
       setBrands((prev) => sortBrands([
         ...prev.filter((brand) => brand.id !== newBrand.id),
@@ -123,7 +131,11 @@ export function useCardBrand(
     setError(null);
 
     try {
-      await api.post(`/cards/${card.id}/brands/${brandId}/attach`);
+      await trackCardSave(
+        card.id,
+        () => api.post(`/cards/${card.id}/brands/${brandId}/attach`),
+        translate("Brand gagal ditambahkan.", "Failed to attach the brand."),
+      );
 
       const brand = brands.find((b) => b.id === brandId);
       if (!brand) return;
@@ -160,7 +172,11 @@ export function useCardBrand(
     setError(null);
 
     try {
-      await api.delete(`/cards/${card.id}/brands/${brandId}/detach`);
+      await trackCardSave(
+        card.id,
+        () => api.delete(`/cards/${card.id}/brands/${brandId}/detach`),
+        translate("Brand gagal dilepas.", "Failed to detach the brand."),
+      );
 
       setDetail?.((prev) => {
         if (!prev) return prev;
