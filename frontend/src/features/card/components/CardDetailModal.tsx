@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 
 interface Props {
@@ -50,6 +51,7 @@ export default function CardDetailModal({
   onDeleted,
 }: Props) {
   const { t, locale } = useLanguage();
+  const { user, hasRole, hasDivisionScope } = useAuth();
   const [showLabels, setShowLabels] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
@@ -233,6 +235,16 @@ export default function CardDetailModal({
 
   if (!isOpen || !card) return null;
 
+  const activeCard = detail || card;
+  const isAssignee =
+    activeCard.assignees?.some((assignee) => assignee.id === user?.id) ?? false;
+  const canEditCard = Boolean(
+    activeCard.created_by?.id === user?.id ||
+      hasDivisionScope() ||
+      hasRole("super_admin") ||
+      isAssignee,
+  );
+
   const sidebarProps = {
     card: detail || card,
     users,
@@ -321,6 +333,7 @@ export default function CardDetailModal({
                       })
                     : ""
                 }
+                canEditTitle={canEditCard}
                 setDetail={setDetail}
                 onUpdated={async (updated) => {
                   if (updated) await onUpdated?.(updated);

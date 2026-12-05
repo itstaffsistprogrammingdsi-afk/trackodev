@@ -745,6 +745,12 @@ class CardController extends Controller
     {
         $this->authorizeCard($card);
 
+        abort_unless(
+            $this->canEditCard($request->user(), $card),
+            403,
+            'Anda hanya dapat mengubah card milik Anda atau card kolaborasi Anda.'
+        );
+
         $request->validate([
             'title'       => 'sometimes|string|max:255',
             'description' => 'nullable|string|max:50000',
@@ -757,14 +763,6 @@ class CardController extends Controller
         $oldDescription = $card->description;
         $oldPriority = $card->priority;
         $oldDueDate = $card->due_date;
-
-        if ($request->has('due_date')) {
-            abort_unless(
-                $this->canEditDueDate($request->user(), $card),
-                403,
-                'Hanya pembuat card, Admin, atau Super Admin yang dapat mengubah due date.'
-            );
-        }
 
         $data = $request->only([
             'title',
@@ -912,11 +910,11 @@ class CardController extends Controller
     }
 
     /**
-     * Due date (termasuk mengosongkannya) dapat diedit oleh pembuat card,
-     * akun administratif, atau assignee (termasuk di copy keluarga mirror
-     * agar perubahan dua arah benar-benar bisa terjadi).
+     * Card dapat diedit oleh pembuat card, akun administratif division,
+     * atau assignee (termasuk di copy keluarga mirror agar perubahan dua
+     * arah benar-benar bisa terjadi).
      */
-    protected function canEditDueDate(User $user, Card $card): bool
+    protected function canEditCard(User $user, Card $card): bool
     {
         if (
             $user->isSuperAdmin()

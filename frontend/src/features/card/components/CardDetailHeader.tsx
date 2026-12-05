@@ -18,6 +18,7 @@ interface Props {
   labels?: Label[];
   priority?: CardPriority;
   dueDate: string;
+  canEditTitle: boolean;
   setDetail: React.Dispatch<React.SetStateAction<Card | null>>;
   onUpdated: (updated?: Partial<Card>) => Promise<void> | void;
   onClose: () => void;
@@ -34,6 +35,7 @@ export default function CardDetailHeader({
   labels,
   priority,
   dueDate,
+  canEditTitle,
   setDetail,
   onUpdated,
   onClose,
@@ -145,14 +147,16 @@ export default function CardDetailHeader({
                     {title}
                   </h1>
 
-                  <button
-                    type="button"
-                    onClick={() => setEditingTitle(true)}
-                    className="shrink-0 rounded-control p-1.5 text-fg-subtle opacity-100 transition-colors hover:bg-surface-muted hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                    aria-label={t("Edit judul", "Edit title")}
-                  >
-                    <Pencil size={14} />
-                  </button>
+                  {canEditTitle && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingTitle(true)}
+                      className="shrink-0 rounded-control p-1.5 text-fg-subtle opacity-100 transition-colors hover:bg-surface-muted hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      aria-label={t("Edit judul", "Edit title")}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
                 </div>
               )}
 

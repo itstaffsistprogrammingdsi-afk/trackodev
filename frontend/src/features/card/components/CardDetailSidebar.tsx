@@ -148,11 +148,20 @@ export default function CardDetailSidebar({
       completed: cardCompleted,
       completedAt: card.completed_at,
     });
+  const isCardCreator = card.created_by?.id === user?.id;
+  const isAssignee =
+    card.assignees?.some((assignee) => assignee.id === user?.id) ?? false;
   const canEditDueDate =
-    card.created_by?.id === user?.id ||
+    isCardCreator ||
     hasDivisionScope() ||
-    hasRole("super_admin");
-  const canDeleteCard = can("card.delete") || can("task.delete");
+    hasRole("super_admin") ||
+    isAssignee;
+  const canDeleteCard =
+    (isCardCreator ||
+      hasRole("manager") ||
+      hasRole("spv") ||
+      hasRole("super_admin")) &&
+    (can("card.delete") || can("task.delete"));
   const dueDatePermissionMessage = t(
     "Hanya pembuat card, Admin, atau Super Admin yang dapat mengubah due date.",
     "Only the card creator, Admin, or Super Admin can change the due date.",
