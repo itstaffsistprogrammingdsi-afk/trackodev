@@ -5,6 +5,12 @@ dengan mode `android` agar `.env.android` dan konfigurasi OTA ikut masuk.
 
 ## Changelog
 
+### 1.1.2 (`versionCode 14`)
+
+- APK diarahkan ke API production `https://tracko.dsicorp.id/api`.
+- Ditandatangani dengan upload keystore resmi, bukan sertifikat Android Debug.
+- Perlu uninstall APK 1.1.1 sekali karena signature berubah.
+
 ### 1.1.1 (`versionCode 13`)
 
 - KPI Report menampilkan Total Task, Completed, dan Completion Rate di
@@ -30,8 +36,8 @@ dengan mode `android` agar `.env.android` dan konfigurasi OTA ikut masuk.
 
 ## Release APK resmi
 
-Versi publik terakhir: `1.1.1` (`versionCode 13`). Rilis berikutnya: naikkan
-keduanya, misalnya `1.1.2` / `14`.
+Versi publik terakhir: `1.1.2` (`versionCode 14`). Rilis berikutnya: naikkan
+keduanya, misalnya `1.1.3` / `15`.
 
 1. Samakan `package.json.version` dengan `android/app/build.gradle` `versionName`.
 2. Naikkan `versionCode` setiap release APK.
@@ -50,9 +56,10 @@ sama dapat dijalankan di Windows maupun Linux server.
 `npm run android:apk` hanya menghasilkan file debug
 `tracko-latest-debug.apk` dan tidak boleh menggantikan APK resmi.
 
-> APK 1.1.1 di `public/downloads` memakai sertifikat Android Debug yang sama
-> dengan 1.1.0, jadi update 1.1.0 → 1.1.1 tidak perlu uninstall. Sertifikat
-> 1.0.4 berbeda, sehingga update dari 1.0.4 masih perlu uninstall sekali.
+> APK 1.1.2 di `public/downloads` memakai upload keystore resmi
+> `tracko-upload.jks` dengan alias `tracko-upload`. APK 1.1.1 dan sebelumnya
+> memakai sertifikat Android Debug, sehingga update ke 1.1.2 memerlukan
+> uninstall sekali. Sertifikat 1.0.4 juga berbeda.
 > Untuk rilis publik jangka panjang, gunakan upload keystore resmi dan simpan
 > agar update berikutnya tetap mulus.
 

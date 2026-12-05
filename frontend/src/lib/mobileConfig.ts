@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 
-const DEFAULT_MOBILE_API_URL = "https://dev.tracko.dsicorp.id/api";
+const DEFAULT_MOBILE_API_URL = "https://tracko.dsicorp.id/api";
 
 export type NativePlatform = "android" | "ios";
 
