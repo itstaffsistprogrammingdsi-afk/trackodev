@@ -6,6 +6,26 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { useDivisions } from "@/features/division/hooks/useDivisions";
 
+const HEADER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+type ApiError = {
+  response?: {
+    data?: {
+      message?: string;
+      errors?: Record<string, string[]>;
+    };
+  };
+};
+
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  const apiError = error as ApiError;
+  const firstFieldError = apiError.response?.data?.errors
+    ? Object.values(apiError.response.data.errors).flat()[0]
+    : undefined;
+
+  return firstFieldError || apiError.response?.data?.message || fallback;
+};
+
 export default function EditFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -84,7 +104,12 @@ export default function EditFormPage() {
       navigate("/forms");
     } catch (error) {
       console.error(error);
-      toast.error(t("Gagal update form", "Failed to update form"));
+      toast.error(
+        getApiErrorMessage(
+          error,
+          t("Gagal update form", "Failed to update form"),
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -165,14 +190,31 @@ export default function EditFormPage() {
 
           <div>
             <label className="mb-2 block text-sm font-medium">
-              {t("Gambar header", "Header image")}
+              {t(
+              "Gambar header (maks. 10 MB)",
+              "Header image (max 10 MB)",
+            )}
             </label>
             <input
               type="file"
               className="w-full rounded-lg border px-4 py-2"
-              onChange={(e) =>
-                setHeaderImage(e.target.files?.[0] || null)
-              }
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+
+                if (file && file.size > HEADER_IMAGE_MAX_BYTES) {
+                  toast.error(
+                    t(
+                      "Gambar header maksimal 10 MB.",
+                      "Header image must be 10 MB or smaller.",
+                    ),
+                  );
+                  e.target.value = "";
+                  setHeaderImage(null);
+                  return;
+                }
+
+                setHeaderImage(file);
+              }}
             />
           </div>
 

@@ -39,7 +39,7 @@ class FormController extends Controller
             'division_id' => 'nullable|uuid|exists:divisions,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'header_image' => 'nullable|image|max:2048',
+            'header_image' => 'nullable|image|max:10240',
             'theme_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'show_note' => 'nullable|boolean',
             'note_content' => 'nullable|string|max:10000',
@@ -126,7 +126,7 @@ class FormController extends Controller
             'show_note' => 'sometimes|boolean',
             'note_content' => 'sometimes|nullable|string|max:10000',
             'is_active' => 'sometimes|boolean',
-            'header_image' => 'sometimes|nullable|image|max:2048',
+            'header_image' => 'sometimes|nullable|image|max:10240',
             'theme_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
 

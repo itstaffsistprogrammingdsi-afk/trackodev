@@ -37,6 +37,26 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { useDivisions } from "@/features/division/hooks/useDivisions";
 
+const HEADER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+type ApiError = {
+  response?: {
+    data?: {
+      message?: string;
+      errors?: Record<string, string[]>;
+    };
+  };
+};
+
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  const apiError = error as ApiError;
+  const firstFieldError = apiError.response?.data?.errors
+    ? Object.values(apiError.response.data.errors).flat()[0]
+    : undefined;
+
+  return firstFieldError || apiError.response?.data?.message || fallback;
+};
+
 // ======================================================
 // TYPES
 // ======================================================
@@ -248,7 +268,12 @@ export default function CreateFormBuilderPage() {
     } catch (error) {
       console.error(error);
 
-      toast.error(t("Gagal membuat form", "Failed to create form"));
+      toast.error(
+        getApiErrorMessage(
+          error,
+          t("Gagal membuat form", "Failed to create form"),
+        ),
+      );
     } finally {
       setLoadingForm(false);
     }
@@ -617,16 +642,33 @@ export default function CreateFormBuilderPage() {
 
             <div className="sm:col-span-2">
               <label htmlFor="form-header-image" className="mb-1.5 block text-[11px] font-medium text-fg-muted">
-                {t("Gambar header (opsional)", "Header image (optional)")}
+                {t(
+                  "Gambar header (opsional, maks. 10 MB)",
+                  "Header image (optional, max 10 MB)",
+                )}
               </label>
               <input
                 id="form-header-image"
                 type="file"
                 accept="image/*"
                 disabled={!!createdForm}
-                onChange={(event) =>
-                  setHeaderImage(event.target.files?.[0] || null)
-                }
+                onChange={(event) => {
+                  const file = event.target.files?.[0] || null;
+
+                  if (file && file.size > HEADER_IMAGE_MAX_BYTES) {
+                    toast.error(
+                      t(
+                        "Gambar header maksimal 10 MB.",
+                        "Header image must be 10 MB or smaller.",
+                      ),
+                    );
+                    event.target.value = "";
+                    setHeaderImage(null);
+                    return;
+                  }
+
+                  setHeaderImage(file);
+                }}
                 className="block w-full cursor-pointer rounded-control border border-line bg-surface px-3 py-2 text-xs text-fg-muted file:mr-3 file:rounded-[6px] file:border-0 file:bg-surface-muted file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60"
               />
               {headerImage ? (
