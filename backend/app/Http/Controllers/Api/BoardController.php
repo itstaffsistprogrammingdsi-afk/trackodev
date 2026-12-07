@@ -33,13 +33,14 @@ class BoardController extends Controller
         // happens to return, which doesn't always match the intended
         // (and drag-and-drop-reorderable) column order.
         //
-        // Copy lintas divisi bersifat privat (5 pihak): batasi eager-load
-        // cards agar non-peserta tidak melihat copy orang lain.
-        $mirror = app(\App\Services\CrossDivisionMirrorService::class);
+        // Batasi isi board: role ber-scope divisi/pembuat campaign melihat
+        // semua card, sedangkan member biasa hanya card miliknya. Copy lintas
+        // divisi tetap memakai aturan privasi 5 pihak.
+        $cardAccess = app(\App\Services\CampaignCardAccess::class);
         $boards = $campaign->boards()
             ->with([
-                'cards' => function ($cardQuery) use ($mirror, $user) {
-                    $mirror->applyCopyVisibility($cardQuery, $user);
+                'cards' => function ($cardQuery) use ($cardAccess, $user, $campaign) {
+                    $cardAccess->scopeForCampaign($cardQuery, $user, $campaign);
                 },
                 'cards.creator',
                 'cards.sourceDivision:id,name',
@@ -184,7 +185,7 @@ class BoardController extends Controller
         // Eager-load cards (empty on a brand-new board) so BoardResource
         // returns the same `cards` shape as index() instead of relying
         // on a lazy load per resource.
-        $board->load('cards.creator');
+        $this->loadVisibleCards($board, $user);
 
         ActivityLogService::log(
             $user,
@@ -221,7 +222,7 @@ class BoardController extends Controller
         // Same fix as store(): make sure `cards` is eager-loaded before
         // the resource is built, so the update response's shape matches
         // index()'s and the frontend doesn't have to special-case it.
-        $board->load('cards.creator');
+        $this->loadVisibleCards($board, $user);
 
         ActivityLogService::log(
             $user,
@@ -370,5 +371,24 @@ class BoardController extends Controller
         }
 
         return response()->json(['message' => 'Board berhasil dihapus.']);
+    }
+
+    /**
+     * Eager-load cards dengan filter visibilitas yang sama seperti index().
+     * Tanpa ini, response store()/update() memakai lazy load dan bisa
+     * membocorkan card yang bukan milik member biasa.
+     */
+    private function loadVisibleCards(Board $board, User $user): void
+    {
+        $board->loadMissing('campaign.workspace');
+
+        $cardAccess = app(\App\Services\CampaignCardAccess::class);
+
+        $board->load([
+            'cards' => function ($cardQuery) use ($cardAccess, $user, $board) {
+                $cardAccess->scopeForCampaign($cardQuery, $user, $board->campaign);
+                $cardQuery->with('creator');
+            },
+        ]);
     }
 }

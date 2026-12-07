@@ -59,26 +59,13 @@ class CardController extends Controller
 
     protected function authorizeCard(Card $card): void
     {
-        // Copy lintas divisi memakai aturan visibilitas 5 pihak sendiri
-        // (assignee, pemberi assign, admin division pemilik, pemegang
-        // card.mirror.view, super admin) — bukan keanggotaan campaign.
-        if ($card->is_cross_division_copy) {
-            $card->loadMissing('board.campaign.workspace.division');
+        $user = auth()->user();
 
-            abort_unless(
-                app(\App\Services\CrossDivisionMirrorService::class)
-                    ->canViewCopy(auth()->user(), $card),
-                403,
-                'Anda tidak memiliki akses ke copy lintas divisi ini.'
-            );
-
-            return;
-        }
-
-        $campaign = $card->board?->campaign;
-
+        // Card biasa: assignee/pembuat card boleh membuka card-nya sendiri.
+        // Copy lintas divisi memakai aturan visibilitas 5 pihak sendiri.
         abort_unless(
-            $campaign && $this->canAccessCampaign($campaign),
+            $user !== null
+                && app(\App\Services\CampaignCardAccess::class)->canViewCard($user, $card),
             403,
             'Unauthorized'
         );
@@ -157,8 +144,11 @@ class CardController extends Controller
     {
         $this->authorizeBoard($board);
 
-        $cards = $board
-            ->cards()
+        $cardsQuery = $board->cards();
+        app(\App\Services\CampaignCardAccess::class)
+            ->scopeForCampaign($cardsQuery, auth()->user(), $board->campaign);
+
+        $cards = $cardsQuery
             ->with([
                 'creator',
                 'assignees',

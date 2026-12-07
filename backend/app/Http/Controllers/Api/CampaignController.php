@@ -408,14 +408,14 @@ class CampaignController extends Controller
         );
 
         $viewer = request()->user();
-        $mirror = app(\App\Services\CrossDivisionMirrorService::class);
+        $cardAccess = app(\App\Services\CampaignCardAccess::class);
 
         $campaign->load([
             'workspace',
             'creator',
             'members',
-            'boards.cards' => function ($cardQuery) use ($mirror, $viewer) {
-                $mirror->applyCopyVisibility($cardQuery, $viewer);
+            'boards.cards' => function ($cardQuery) use ($cardAccess, $viewer, $campaign) {
+                $cardAccess->scopeForCampaign($cardQuery, $viewer, $campaign);
             },
         ]);
 
@@ -1005,12 +1005,13 @@ class CampaignController extends Controller
         $this->authorize('view', $campaign);
 
         // Copy lintas divisi orang lain tidak boleh bocor lewat judul gantt.
-        $mirror = app(\App\Services\CrossDivisionMirrorService::class);
+        // Member biasa juga hanya menerima card miliknya.
+        $cardAccess = app(\App\Services\CampaignCardAccess::class);
         $viewer = request()->user();
 
         $cards = $campaign->boards()
-            ->with(['cards' => function ($cardQuery) use ($mirror, $viewer) {
-                $mirror->applyCopyVisibility($cardQuery, $viewer);
+            ->with(['cards' => function ($cardQuery) use ($cardAccess, $viewer, $campaign) {
+                $cardAccess->scopeForCampaign($cardQuery, $viewer, $campaign);
             }])
             ->get()
             ->flatMap(fn($board) => $board->cards)
@@ -1101,8 +1102,8 @@ class CampaignController extends Controller
             ->where('boards.campaign_id', $campaign->id)
             ->select('cards.*');
 
-        app(\App\Services\CrossDivisionMirrorService::class)
-            ->applyCopyVisibility($cardsQuery, request()->user());
+        app(\App\Services\CampaignCardAccess::class)
+            ->scopeForCampaign($cardsQuery, request()->user(), $campaign);
 
         $cards = $cardsQuery->get();
 
@@ -1140,8 +1141,8 @@ class CampaignController extends Controller
             ->where('boards.campaign_id', $campaign->id)
             ->select('cards.*');
 
-        app(\App\Services\CrossDivisionMirrorService::class)
-            ->applyCopyVisibility($cardsQuery, request()->user());
+        app(\App\Services\CampaignCardAccess::class)
+            ->scopeForCampaign($cardsQuery, request()->user(), $campaign);
 
         $cards = $cardsQuery->get();
 
@@ -1194,8 +1195,8 @@ class CampaignController extends Controller
             ->select('cards.*')
             ->orderBy('cards.due_date', 'asc');
 
-        app(\App\Services\CrossDivisionMirrorService::class)
-            ->applyCopyVisibility($cardsQuery, request()->user());
+        app(\App\Services\CampaignCardAccess::class)
+            ->scopeForCampaign($cardsQuery, request()->user(), $campaign);
 
         $cards = $cardsQuery->get();
 
@@ -1248,8 +1249,8 @@ class CampaignController extends Controller
             ->where('boards.campaign_id', $campaign->id)
             ->select('cards.*');
 
-        app(\App\Services\CrossDivisionMirrorService::class)
-            ->applyCopyVisibility($cardsQuery, request()->user());
+        app(\App\Services\CampaignCardAccess::class)
+            ->scopeForCampaign($cardsQuery, request()->user(), $campaign);
 
         $cards = $cardsQuery->get();
 
