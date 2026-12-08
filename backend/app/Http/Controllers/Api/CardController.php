@@ -2040,7 +2040,7 @@ class CardController extends Controller
         $card = Card::findOrFail($attachment->card_id);
         $this->authorizeCard($card);
 
-        if ($attachment->isDownloadLocked()) {
+        if ($attachment->isDownloadLocked($request->user())) {
             return $this->downloadLockedResponse($request);
         }
 

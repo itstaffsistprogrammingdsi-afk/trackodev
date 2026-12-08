@@ -49,8 +49,13 @@ class CardAttachment extends Model
             || str_ends_with(strtolower((string) $this->file_name), '.pdf');
     }
 
-    public function isDownloadLocked(): bool
+    public function isDownloadLocked(?User $user = null): bool
     {
+        // Super Admin boleh membuka arsip PDF lama untuk kebutuhan audit.
+        if ($user?->isSuperAdmin()) {
+            return false;
+        }
+
         return $this->isPdf()
             && $this->created_at !== null
             && $this->created_at->lt(now()->subMonth());

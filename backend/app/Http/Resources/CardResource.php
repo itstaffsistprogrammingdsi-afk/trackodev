@@ -147,7 +147,7 @@ class CardResource extends JsonResource
                                             : null,
                     'qc_at'              => $att->qc_at ? $att->qc_at->toDateTimeString() : null,
                     'created_at'         => $att->created_at?->toDateTimeString(),
-                    'is_download_locked' => $att->isDownloadLocked(),
+                    'is_download_locked' => $att->isDownloadLocked(request()->user()),
                     
                     'uploader'           => $att->relationLoaded('uploader') && $att->uploader 
                                             ? [
