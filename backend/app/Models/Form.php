@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Services\ReferenceCodeService;
 
 class Form extends Model
 {
@@ -20,6 +21,7 @@ class Form extends Model
         'workspace_id',
         'division_id',
         'name',
+        'code',
         'slug',
         'description',
         'header_image',
@@ -35,6 +37,16 @@ class Form extends Model
         'is_active' => 'boolean',
         'due_date' => 'datetime'
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $form): void {
+            if (blank($form->code)) {
+                $form->code = app(ReferenceCodeService::class)
+                    ->formCode((string) $form->name);
+            }
+        });
+    }
 
     /*
     |--------------------------------------------------------------------------

@@ -1,6 +1,9 @@
 import {
+  ArrowRight,
   CalendarDays,
   Eye,
+  Hash,
+  Info,
 } from "lucide-react";
 
 import type {
@@ -74,6 +77,43 @@ export default function ResponseMobileList({
                   : t("Detail", "Details")}
               </button>
             </div>
+
+            {s.assignment ? (
+              <div className="border-b bg-surface px-4 py-3 text-xs text-fg-muted">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="font-medium text-fg">
+                    {t("Koordinator: {name}", "Coordinator: {name}", {
+                      name: s.assignment.coordinator?.name || "-",
+                    })}
+                  </span>
+
+                  <ArrowRight size={11} aria-hidden="true" />
+
+                  <span className="font-medium text-accent">
+                    {t("PIC: {name}", "PIC: {name}", {
+                      name: s.assignment.designer?.name || "-",
+                    })}
+                  </span>
+                </div>
+
+                {s.assignment.assignment_number ? (
+                  <div className="mt-1 flex items-center gap-1 text-[11px] text-fg-subtle">
+                    <Hash size={11} aria-hidden="true" />
+                    <span className="font-mono">
+                      {s.assignment.assignment_number}
+                    </span>
+                    <span
+                      title={t(
+                        "Format: DIVISI-WORKSPACE-FORM-PERIODE-URUT. Contoh: DKV-WKS-FOD-202612-0001",
+                        "Format: DIVISION-WORKSPACE-FORM-PERIOD-SEQUENCE. Example: DKV-WKS-FOD-202612-0001",
+                      )}
+                    >
+                      <Info size={11} aria-hidden="true" />
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="space-y-3 p-4">
               {summaryFields.map((f) => (

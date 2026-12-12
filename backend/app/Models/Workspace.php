@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Services\ReferenceCodeService;
 
 class Workspace extends Model
 {
@@ -30,8 +31,19 @@ class Workspace extends Model
     protected $fillable = [
         'division_id',
         'name',
+        'code',
         'description',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $workspace): void {
+            if (blank($workspace->code)) {
+                $workspace->code = app(ReferenceCodeService::class)
+                    ->workspaceCode((string) $workspace->name);
+            }
+        });
+    }
 
     public function division(): BelongsTo
     {

@@ -12,6 +12,7 @@ class WorkspaceResource extends JsonResource
             'id'          => $this->id,
             'division_id' => $this->division_id,
             'name'        => $this->name,
+            'code'        => $this->code,
             'description' => $this->description,
             'created_at'  => $this->created_at->toDateTimeString(),
         ];

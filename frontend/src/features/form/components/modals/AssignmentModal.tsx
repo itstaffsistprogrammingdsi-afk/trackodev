@@ -9,6 +9,7 @@ import {
   Users,
   X,
   CheckCircle2,
+  Info,
 } from "lucide-react";
 
 import DatePicker from "react-datepicker";
@@ -371,8 +372,15 @@ const payload = {
               "
             >
               {t(
-                "Request akan otomatis masuk ke board By Request",
-                "The request will automatically be added to the By Request board",
+                "Request akan otomatis masuk ke board By Request dan mendapat nomor work order.",
+                "The request will automatically be added to the By Request board with a work order number.",
+              )}
+            </p>
+
+            <p className="mt-1 text-xs text-zinc-500">
+              {t(
+                "Format nomor: DIVISI-WORKSPACE-FORM-PERIODE-URUT · contoh DKV-WKS-FOD-202612-0001.",
+                "Number format: DIVISION-WORKSPACE-FORM-PERIOD-SEQUENCE · e.g. DKV-WKS-FOD-202612-0001.",
               )}
             </p>
           </div>
@@ -910,6 +918,38 @@ const payload = {
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* WORK ORDER NUMBER INFO */}
+          <div className="mt-5 flex gap-3 rounded-card border border-line bg-surface-muted/60 p-4">
+            <Info
+              size={16}
+              className="mt-0.5 shrink-0 text-fg-subtle"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 text-xs text-fg-muted">
+              <p className="font-medium text-fg">
+                {t(
+                  "Nomor work order dibuat otomatis",
+                  "Work order number is generated automatically",
+                )}
+              </p>
+              <p className="mt-1">
+                {t(
+                  "Format: DIVISI-WORKSPACE-FORM-PERIODE-URUT",
+                  "Format: DIVISION-WORKSPACE-FORM-PERIOD-SEQUENCE",
+                )}
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-fg">
+                DKV-WKS-FOD-202612-0001
+              </p>
+              <p className="mt-1">
+                {t(
+                  "DKV = divisi, WKS = workspace, FOD = kode form, 202612 = Desember 2026, 0001 = urutan bulan itu.",
+                  "DKV = division, WKS = workspace, FOD = form code, 202612 = December 2026, 0001 = sequence for that month.",
+                )}
+              </p>
             </div>
           </div>
 

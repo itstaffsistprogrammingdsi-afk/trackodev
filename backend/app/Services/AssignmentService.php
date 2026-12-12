@@ -12,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class AssignmentService
 {
+    public function __construct(
+        private ReferenceCodeService $referenceCodes
+    ) {
+    }
+
     public function createFromSubmission(
         FormSubmission $submission,
         array $data
@@ -77,14 +82,17 @@ class AssignmentService
             | 5. ASSIGNMENT NUMBER
             |------------------------------------------
             */
-            $assignmentNumber = $this->generateAssignmentNumber($workspace->id);
+            $assignmentNumber = $this->generateAssignmentNumber(
+                $workspace,
+                $submission
+            );
 
             /*
             |------------------------------------------
             | 6. ORDER CARD
             |------------------------------------------
             | NOTE: PostgreSQL tidak mengizinkan `FOR UPDATE` dibarengi
-            | fungsi agregat (max/count/sum/dst) dalam satu query — beda
+            | fungsi agregat (max/count/sum/dst) dalam satu query â€” beda
             | dengan MySQL yang tetap meloloskannya. Dipakai
             | `orderByDesc()->value()` (bukan agregat) untuk hasil yang
             | sama persis ("order" tertinggi saat ini di board itu),
@@ -263,30 +271,89 @@ class AssignmentService
     | GENERATE NUMBER
     |------------------------------------------
     */
-    protected function generateAssignmentNumber(string $workspaceId): string
-    {
-        $workspace = Workspace::findOrFail($workspaceId);
+    protected function generateAssignmentNumber(
+        Workspace $workspace,
+        FormSubmission $submission
+    ): string {
+        $workspace->loadMissing('division');
+        $form = $submission->form;
 
-        $code = $workspace->code
-            ? strtoupper($workspace->code)
-            : strtoupper(substr(preg_replace('/\s+/', '', $workspace->name), 0, 3));
+        $divisionCode = $this->referenceCodes->normalize(
+            $workspace->division?->code,
+            $workspace->division?->name,
+            'DIV'
+        );
+        $workspaceCode = $this->referenceCodes->normalize(
+            $workspace->code,
+            $workspace->name,
+            'WS'
+        );
+        $formCode = $this->referenceCodes->normalize(
+            $form?->code,
+            $form?->name,
+            'FORM'
+        );
 
-        $year = now()->format('y');
-        $month = now()->format('m');
+        $period = now()->format('Ym');
+        $sequence = $this->nextAssignmentSequence(
+            (string) $workspace->id,
+            (string) $submission->form_id,
+            $period
+        );
 
-        $last = Assignment::whereYear('created_at', now()->year)
-            ->whereMonth('created_at', now()->month)
-            ->orderByDesc('id')
+        return sprintf(
+            '%s-%s-%s-%s-%04d',
+            $divisionCode,
+            $workspaceCode,
+            $formCode,
+            $period,
+            $sequence
+        );
+    }
+
+    /**
+     * Nomor urut disimpan di tabel counter dan dikunci per
+     * workspace + form + bulan agar tidak duplikat saat concurrent.
+     */
+    protected function nextAssignmentSequence(
+        string $workspaceId,
+        string $formId,
+        string $period
+    ): int {
+        $now = now();
+
+        DB::table('assignment_sequences')->insertOrIgnore([
+            'workspace_id' => $workspaceId,
+            'form_id' => $formId,
+            'period' => $period,
+            'last_number' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $counter = DB::table('assignment_sequences')
+            ->where('workspace_id', $workspaceId)
+            ->where('form_id', $formId)
+            ->where('period', $period)
+            ->lockForUpdate()
             ->first();
 
-        $seq = 1;
-
-        if ($last && $last->assignment_number) {
-            $parts = explode('/', $last->assignment_number);
-            $seq = ((int) end($parts)) + 1;
+        if (! $counter) {
+            throw new \RuntimeException(
+                'Assignment sequence counter tidak dapat dikunci.'
+            );
         }
 
-        return "{$code}/TASK/{$year}/{$month}/" . str_pad($seq, 3, '0', STR_PAD_LEFT);
+        $nextNumber = ((int) $counter->last_number) + 1;
+
+        DB::table('assignment_sequences')
+            ->where('id', $counter->id)
+            ->update([
+                'last_number' => $nextNumber,
+                'updated_at' => $now,
+            ]);
+
+        return $nextNumber;
     }
 
     protected function buildSubmissionDescription(

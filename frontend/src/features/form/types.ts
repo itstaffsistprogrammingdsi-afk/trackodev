@@ -99,6 +99,8 @@ export interface FormSubmission {
   assignment?: {
     id: string;
 
+    assignment_number?: string;
+
     coordinator?: {
       id: string;
       name: string;

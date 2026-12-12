@@ -5,6 +5,8 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  Hash,
+  Info,
 } from "lucide-react";
 
 import type {
@@ -189,6 +191,33 @@ export default function ResponseTable({
                                 })}
                               </span>
                             </div>
+
+                            {s.assignment?.assignment_number ? (
+                              <div className="mt-1 flex items-center gap-1 text-[11px] text-zinc-500">
+                                <Hash size={11} aria-hidden="true" />
+                                <span className="font-mono">
+                                  {s.assignment.assignment_number}
+                                </span>
+                                <span
+                                  title={t(
+                                    "Format: DIVISI-WORKSPACE-FORM-PERIODE-URUT. Contoh: DKV-WKS-FOD-202612-0001",
+                                    "Format: DIVISION-WORKSPACE-FORM-PERIOD-SEQUENCE. Example: DKV-WKS-FOD-202612-0001",
+                                  )}
+                                >
+                                  <Info
+                                    size={11}
+                                    className="text-zinc-500"
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                                <span className="sr-only">
+                                  {t(
+                                    "Nomor work order otomatis dengan format DIVISI-WORKSPACE-FORM-PERIODE-URUT. Contoh: DKV-WKS-FOD-202612-0001.",
+                                    "Automatically generated work order number in the format DIVISION-WORKSPACE-FORM-PERIOD-SEQUENCE. Example: DKV-WKS-FOD-202612-0001.",
+                                  )}
+                                </span>
+                              </div>
+                            ) : null}
 
                             {s
                               .assignment
