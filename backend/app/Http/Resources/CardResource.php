@@ -25,6 +25,7 @@ class CardResource extends JsonResource
             'completed_at' => $this->completed_at?->toDateTimeString(),
             'is_completed' => $this->completed_at !== null,
             'created_at'   => $this->created_at?->toDateTimeString(),
+            'updated_at'   => $this->updated_at?->toDateTimeString(),
 
             /*
             |------------------------------------------------

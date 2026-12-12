@@ -5,6 +5,7 @@ import { GripVertical, LockKeyhole } from "lucide-react";
 import { Card } from "@/features/card/types";
 import BoardColumn from "./BoardColumn";
 import { Board } from "../types";
+import type { BoardCardSort } from "../utils/cardSort";
 import { getBoardSortableId, isBoardOrderLocked } from "../utils/boardOrder";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -19,6 +20,9 @@ type Props = {
   onDelete?: () => void;
   emptyMessage?: string;
   disableDrag?: boolean;
+  disableCardDrag?: boolean;
+  cardSort?: BoardCardSort;
+  onCardSortChange?: (sort: BoardCardSort) => void;
   fullWidth?: boolean;
   suggestedAssignee?: { id: string; name: string } | null;
 };
@@ -26,6 +30,7 @@ type Props = {
 export default function SortableBoardColumn({
   board,
   disableDrag = false,
+  disableCardDrag = false,
   fullWidth = false,
   ...columnProps
 }: Props) {
@@ -59,6 +64,7 @@ export default function SortableBoardColumn({
       <BoardColumn
         board={board}
         {...columnProps}
+        disableCardDrag={disableCardDrag}
         fullWidth={fullWidth}
         dragHandle={
           disableDrag ? undefined : isLocked ? (

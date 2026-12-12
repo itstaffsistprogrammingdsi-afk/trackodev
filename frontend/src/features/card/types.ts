@@ -155,7 +155,11 @@ export type Card = {
 
   board_id: string;
 
+  /** Manual position inside the column, sent by the API. */
+  order?: number;
+
   created_at?: string;
+  updated_at?: string;
 
   created_by?: User | null;
 

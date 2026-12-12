@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 
 import { Board } from "../types";
+import { sortCardsByDate, type BoardCardSort } from "../utils/cardSort";
 import { Card } from "@/features/card/types";
 import {
   dueDateBadgeClasses,
@@ -13,6 +14,7 @@ import { getLocale } from "@/i18n/translate";
 
 interface Props {
   boards: Board[];
+  columnSorts?: Record<string, BoardCardSort>;
   onOpenCard?: (card: Card) => void;
   emptyMessage?: string;
 }
@@ -119,12 +121,15 @@ function StatusLabel({ board }: { board: Board }) {
 
 export default function BoardListView({
   boards,
+  columnSorts,
   onOpenCard,
   emptyMessage,
 }: Props) {
   const { t } = useLanguage();
   const rows = boards.flatMap((board) =>
-    board.cards.map((card) => ({ board, card })),
+    sortCardsByDate(board.cards, columnSorts?.[board.id] ?? "manual").map(
+      (card) => ({ board, card }),
+    ),
   );
 
   if (rows.length === 0) {

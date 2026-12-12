@@ -36,9 +36,16 @@ interface Props {
   onOpen?: (card: Card) => void;
   moveTargets?: Array<{ id: string; name: string }>;
   onMove?: (card: Card, boardId: string) => Promise<void>;
+  disableDrag?: boolean;
 }
 
-export default function CardItem({ card, onOpen, moveTargets = [], onMove }: Props) {
+export default function CardItem({
+  card,
+  onOpen,
+  moveTargets = [],
+  onMove,
+  disableDrag = false,
+}: Props) {
   const { t, locale } = useLanguage();
   const mobileApp = isMobileApp();
   const compactViewport = useIsCompactViewport();
@@ -173,7 +180,7 @@ export default function CardItem({ card, onOpen, moveTargets = [], onMove }: Pro
       ref={setNodeRef}
       style={style}
       {...attributes}
-      {...listeners}
+      {...(disableDrag ? {} : listeners)}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -196,11 +203,11 @@ export default function CardItem({ card, onOpen, moveTargets = [], onMove }: Pro
           : ""
       }`}
       className={[
-        "group relative flex cursor-grab flex-col gap-2.5 rounded-card border bg-surface p-3.5 text-left shadow-e1",
+        "group relative flex flex-col gap-2.5 rounded-card border bg-surface p-3.5 text-left shadow-e1",
         "transition-[border-color,box-shadow,background-color,opacity] duration-150 ease-soft",
         "hover:border-line-strong hover:shadow-e2",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
-        "active:cursor-grabbing",
+        disableDrag ? "cursor-pointer" : "cursor-grab active:cursor-grabbing",
         isDragging
           ? "z-20 border-accent/40 opacity-70 shadow-e3 ring-2 ring-accent/20"
           : "border-line",

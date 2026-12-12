@@ -52,8 +52,21 @@ import {
   getBoardSortableId,
   isBoardOrderLocked,
 } from "../utils/boardOrder";
+import { type BoardCardSort } from "../utils/cardSort";
+import {
+  readColumnSorts,
+  saveColumnSorts,
+} from "../utils/columnSortStorage";
 
-import { Kanban, List, Plus, FolderKanban, Search, SearchX, X } from "lucide-react";
+import {
+  Kanban,
+  List,
+  Plus,
+  FolderKanban,
+  Search,
+  SearchX,
+  X,
+} from "lucide-react";
 
 type ViewMode = "kanban" | "list";
 
@@ -133,6 +146,9 @@ const { campaignId } = useParams<{ campaignId: string }>();
   const [deletingBoard, setDeletingBoard] = useState<Board | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
+  const [columnSorts, setColumnSorts] = useState<
+    Record<string, BoardCardSort>
+  >({});
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [activeBoard, setActiveBoard] = useState<Board | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
@@ -147,12 +163,24 @@ const { campaignId } = useParams<{ campaignId: string }>();
   useEffect(() => {
     setCardSearch("");
     setViewMode("kanban");
+    setColumnSorts(readColumnSorts(id));
     setMobileBoardId("");
     setSelectedCard(null);
   }, [id]);
   const deferredCardSearch = useDeferredValue(cardSearch);
   const normalizedCardSearch = deferredCardSearch.trim().toLocaleLowerCase();
   const isSearchActive = cardSearch.trim().length > 0;
+
+  const handleColumnSortChange = (
+    boardId: string,
+    sort: BoardCardSort,
+  ): void => {
+    setColumnSorts((current) => {
+      const nextSorts = { ...current, [boardId]: sort };
+      saveColumnSorts(id, nextSorts);
+      return nextSorts;
+    });
+  };
 
   // =========================================
   // SYNC DATA
@@ -649,7 +677,7 @@ const { campaignId } = useParams<{ campaignId: string }>();
   {/* ===================================== */}
   {/* DIUBAH: Mengganti "sticky top-0" menjadi "relative" agar ikut naik saat di-scroll */}
   <div className="relative z-30 border-b border-line bg-canvas/85 backdrop-blur-md">
-    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       {/* LEFT SIDE: CONTROLS & SWITCHER */}
       <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto">
         <div className="flex min-w-0 items-center gap-2">
@@ -876,7 +904,15 @@ const { campaignId } = useParams<{ campaignId: string }>();
                 .filter((target) => target.id !== board.id)
                 .map((target) => ({ id: target.id, name: target.name }))}
               onMoveCard={handleSelectMove}
+              cardSort={columnSorts[board.id] ?? "manual"}
+              onCardSortChange={(sort) =>
+                handleColumnSortChange(board.id, sort)
+              }
               disableDrag={compactLayout}
+              disableCardDrag={
+                compactLayout ||
+                (columnSorts[board.id] ?? "manual") !== "manual"
+              }
               fullWidth={compactLayout}
               emptyMessage={
                 isSearchActive
@@ -897,6 +933,7 @@ const { campaignId } = useParams<{ campaignId: string }>();
       <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-e1">
         <BoardListView
           boards={filteredBoards}
+          columnSorts={columnSorts}
           onOpenCard={setSelectedCard}
           emptyMessage={
             isSearchActive

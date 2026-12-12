@@ -3,13 +3,21 @@ import type { ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { AxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  Inbox,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
 import { Board } from "../types";
+import { sortCardsByDate, type BoardCardSort } from "../utils/cardSort";
 import { AssignTarget, Card, User } from "@/features/card/types";
 
 import CardItem from "@/features/card/components/CardItem";
@@ -37,6 +45,11 @@ type Props = {
    * dipegang parent, bukan di dalam kolom.
    */
   fullWidth?: boolean;
+  /** Nonaktifkan drag card, mis. saat kolom diurutkan berdasarkan tanggal. */
+  disableCardDrag?: boolean;
+  /** Urutan tampilan card di kolom ini. */
+  cardSort?: BoardCardSort;
+  onCardSortChange?: (sort: BoardCardSort) => void;
   /**
    * Pemilik campaign (bila bukan pembuat card). Dipakai sebagai saran satu
    * klik agar card yang dibuat admin di board anggota tidak berakhir tanpa
@@ -62,6 +75,16 @@ const PRIORITY_CONFIG: Record<
   urgent: { label: "Urgent", labelEn: "Urgent", dot: "bg-priority-urgent-dot" },
 };
 
+const SORT_OPTIONS: Array<{
+  value: BoardCardSort;
+  label: string;
+  labelEn: string;
+}> = [
+  { value: "manual", label: "Urutan manual", labelEn: "Manual order" },
+  { value: "created_desc", label: "Terbaru dibuat", labelEn: "Newest created" },
+  { value: "updated_desc", label: "Terbaru diubah", labelEn: "Newest updated" },
+];
+
 export default function BoardColumn({
   board,
   onCardCreated,
@@ -74,9 +97,16 @@ export default function BoardColumn({
   emptyMessage,
   dragHandle,
   suggestedAssignee,
+  disableCardDrag = false,
+  cardSort = "manual",
+  onCardSortChange,
   fullWidth = false,
 }: Props) {
   const { t } = useLanguage();
+  const displayedCards = useMemo(
+    () => sortCardsByDate(board.cards, cardSort),
+    [board.cards, cardSort],
+  );
   const { setNodeRef, isOver } = useDroppable({ id: board.id });
 
   const [isAdding, setIsAdding] = useState<boolean>(false);
@@ -302,7 +332,29 @@ export default function BoardColumn({
             {board.cards.length}
           </span>
 
-          {(onEdit || onDelete) && (
+          {cardSort !== "manual" ? (
+            <span
+              title={
+                cardSort === "created_desc"
+                  ? t(
+                      "Diurutkan: terbaru dibuat. Pilih Urutan manual untuk menggeser card.",
+                      "Sorted: newest created. Choose Manual order to drag cards.",
+                    )
+                  : t(
+                      "Diurutkan: terbaru diubah. Pilih Urutan manual untuk menggeser card.",
+                      "Sorted: newest updated. Choose Manual order to drag cards.",
+                    )
+              }
+              className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent"
+            >
+              <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+              {cardSort === "created_desc"
+                ? t("Terbaru", "Newest")
+                : t("Diubah", "Edited")}
+            </span>
+          ) : null}
+
+          {(onEdit || onDelete || onCardSortChange) && (
             <div ref={menuRef} className="relative">
               <button
                 type="button"
@@ -322,6 +374,50 @@ export default function BoardColumn({
                   role="menu"
                   className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden rounded-card border border-line bg-surface p-1 shadow-e2"
                 >
+                  {onCardSortChange ? (
+                    <div className="mb-1 border-b border-line pb-1">
+                      <p className="flex items-center gap-2 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-fg-subtle">
+                        <ArrowUpDown
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        {t("Urutkan", "Sort")}
+                      </p>
+
+                      {SORT_OPTIONS.map((option) => {
+                        const isActive = cardSort === option.value;
+
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isActive}
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onCardSortChange(option.value);
+                            }}
+                            className={`flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                              isActive
+                                ? "bg-accent-soft text-accent"
+                                : "text-fg-muted hover:bg-surface-muted hover:text-fg"
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate">
+                              {t(option.label, option.labelEn)}
+                            </span>
+                            {isActive ? (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
                   {onEdit && (
                     <button
                       type="button"
@@ -642,11 +738,11 @@ export default function BoardColumn({
       {/* CARDS CONTAINER (SCROLLABLE) */}
       <div className="custom-scrollbar flex-none overflow-visible px-3 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto">
         <SortableContext
-          items={board.cards.map((c) => c.id)}
+          items={displayedCards.map((c) => c.id)}
           strategy={verticalListSortingStrategy}
         >
           <div className="min-h-[80px] space-y-2">
-            {board.cards.length === 0 && !isAdding && (
+            {displayedCards.length === 0 && !isAdding && (
               <EmptyState
                 compact
                 icon={Inbox}
@@ -658,7 +754,7 @@ export default function BoardColumn({
               />
             )}
 
-            {board.cards.map((card) => (
+            {displayedCards.map((card) => (
               <CardItem
                 key={card.id}
                 card={card}
@@ -666,6 +762,7 @@ export default function BoardColumn({
                 onOpen={onOpenCard}
                 moveTargets={moveTargets}
                 onMove={onMoveCard}
+                disableDrag={disableCardDrag || cardSort !== "manual"}
               />
             ))}
           </div>
